@@ -80,6 +80,7 @@ export async function generateSessionZero(payload: {
   custom_brief?: string;
   entry_mode: 'native' | 'trans' | 'game';
   start_mode?: 'fresh' | 'preset';
+  isekai_trope?: string;
   pace: string;
   provider?: string;
 }): Promise<{ world_name: string; cards: AnchorCard[]; warning?: string }> {
@@ -98,6 +99,7 @@ export async function createSession(payload: {
   custom_brief?: string;
   entry_mode: string;
   start_mode?: 'fresh' | 'preset';
+  isekai_trope?: string;
   pace: string;
   narrative_style: NarrativeStyle;
   narrative_structure?: Record<string, string>;

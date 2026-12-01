@@ -133,8 +133,26 @@ def build_writer_messages(
     world_premise = str(intent.get("world_premise") or "")
     clear_goal = str(intent.get("clear_goal") or "")
     entry_mode = str(intent.get("entry_mode") or "native")
+    isekai_trope = str(intent.get("isekai_trope") or "")
 
-    if entry_mode == "trans":
+    if turn_no == 0 and isekai_trope == "goddess":
+        entry_directive = (
+            "【序章演出铁律：🕊️ 经典日轻「面见神明·挑外挂」环节！】\n"
+            "主角刚离世来到纯白/星空转生空间，对面坐着性格鲜明的神明/女神！\n"
+            "① 神明鲜活吐槽或愧疚交代你意外退场的过程；② 像发传单一样摆出 **3 个离谱又诱人的专属外挂/神装**；"
+            "③ 本回合**停留在神明空间里等待玩家挑外挂、讨价还价甚至拐走神明**，结尾选项给出挑外挂/提过分条件/直接拉神明下水等好玩选择！"
+        )
+    elif turn_no == 0 and isekai_trope == "summon":
+        entry_directive = (
+            "【序章演出铁律：👑 经典日轻「王宫召唤·测废逆袭」环节！】\n"
+            "魔法阵强光落地王宫大殿，鉴定水晶把主角技能误判成“无用废职”，贵族与同伴立刻轻视嗤笑——但只有主角自己看到了技能下面那行逆天隐藏词条！"
+        )
+    elif turn_no == 0 and isekai_trope == "world_voice":
+        entry_directive = (
+            "【序章演出铁律：⚡ 经典日轻「世界之声·独有技能觉醒」环节！】\n"
+            "先用临终念头穿插冰冷空灵的【告。获得独有技能……】连续刷屏，再睁眼落地异世界，感受离谱神技在手的爽感！"
+        )
+    elif entry_mode == "trans":
         if turn_no == 0:
             entry_directive = (
                 "【核心入场铁律：异世界穿越/转生序章——绝对禁止跳过穿越过程！】\n"
@@ -216,7 +234,23 @@ def build_writer_messages(
             msgs.append({"role": "assistant", "content": h["narrative"]})
 
     if turn_no == 0:
-        if entry_mode == "trans":
+        if isekai_trope == "goddess":
+            user_msg = (
+                f"序章【面见神明】：我（{state.get('name')}）刚意外离世，睁眼来到「{state.get('location')}」，见到了负责转生的神明！"
+                "请完整演出神明吐槽/道歉、并摊开 3 个离谱又好玩的专属外挂/神装让我挑（甚至可以讨价还价或拐走神明）的经典日轻名场面！"
+                "（正文结束后务必空一行写“选项：”并提供3-4条挑外挂/提条件/拉神明下水等编号选项）"
+            )
+        elif isekai_trope == "summon":
+            user_msg = (
+                f"序章【王宫召唤】：蓝光熄灭，我（{state.get('name')}）被召唤到「{state.get('location')}」，水晶球把我的逆天隐藏技能误判成废职！"
+                "请写出贵族轻视嗤笑与我看到隐藏说明时的内心暗爽反差！（正文结束后务必空一行写“选项：”并提供3-4条编号行动选项）"
+            )
+        elif isekai_trope == "world_voice":
+            user_msg = (
+                f"序章【世界之声】：带着前世临终念头，脑海里【世界之声】接连刷屏赐予离谱独有技能，随后我（{state.get('name')}）睁眼落地「{state.get('location')}」！"
+                "（正文结束后务必空一行写“选项：”并提供3-4条编号行动选项）"
+            )
+        elif entry_mode == "trans":
             user_msg = (
                 f"序章/第一章：请从我作为现代人穿越/转生到这个世界的那一刻写起，完整写出穿越过程、睁眼落地发现自己变成「{state.get('name')}（{state.get('identity')}）」置身「{state.get('location')}」的震撼与现代人内心吐槽，再自然切入眼前的第一个人或突发冲突！（正文结束后务必空一行写“选项：”并提供3-4条编号行动选项）"
             )

@@ -96,11 +96,18 @@ def _infer_scene_bucket(
     *,
     turn_no: int,
     entry_mode: str,
+    isekai_trope: str,
     event: dict[str, Any],
     selected_tags: list[str],
     world_name: str,
 ) -> str:
     if turn_no == 0:
+        if isekai_trope == "goddess":
+            return "prologue_goddess"
+        if isekai_trope == "summon":
+            return "prologue_summon"
+        if isekai_trope == "world_voice":
+            return "prologue_world_voice"
         if entry_mode == "trans":
             return "prologue_trans"
         if entry_mode == "game":
@@ -150,11 +157,13 @@ def pick_style_exemplar(
         return None
 
     entry_mode = str(intent.get("entry_mode") or "native")
+    isekai_trope = str(intent.get("isekai_trope") or "")
     selected_tags = [str(t) for t in (intent.get("selected_tags") or [])]
     world_name = str(intent.get("world_name") or "")
     scene_bucket = _infer_scene_bucket(
         turn_no=turn_no,
         entry_mode=entry_mode,
+        isekai_trope=isekai_trope,
         event=event,
         selected_tags=selected_tags,
         world_name=world_name,
@@ -176,9 +185,9 @@ def pick_style_exemplar(
         item_tags = set(str(t) for t in (item.get("tags") or []))
         overlap = sum(1 for t in selected_tags if t in item_tags)
         score += overlap * 3
-        # On Turn 0 trans/game, strongly prefer prologue exemplar even if user picked webnovel
-        if turn_no == 0 and scene_bucket in ("prologue_trans", "prologue_game") and item.get("scene") == scene_bucket:
-            score += 15
+        # On Turn 0 trans/game/trope, strongly prefer prologue exemplar even if user picked webnovel
+        if turn_no == 0 and scene_bucket.startswith("prologue_") and item.get("scene") == scene_bucket:
+            score += 18
         if score > best_score:
             best_score = score
             best = item

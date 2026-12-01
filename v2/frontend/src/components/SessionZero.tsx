@@ -49,8 +49,9 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
   const [soloMode, setSoloMode] = useState(false);
   const [rulesetId, setRulesetId] = useState('wuji_hybrid');
   const [customBrief, setCustomBrief] = useState('');
-  const [entryMode, setEntryMode] = useState<'native' | 'trans' | 'game'>('native');
+  const [entryMode, setEntryMode] = useState<'native' | 'trans' | 'game'>('trans');
   const [startMode, setStartMode] = useState<'fresh' | 'preset'>('fresh');
+  const [isekaiTrope, setIsekaiTrope] = useState<string>('goddess');
   const [pace, setPace] = useState<'short' | 'medium' | 'long'>('medium');
 
   const [ontology, setOntology] = useState<OntologyCategory[]>([]);
@@ -118,6 +119,7 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
         custom_brief: customBrief,
         entry_mode: entryMode,
         start_mode: startMode,
+        isekai_trope: entryMode === 'native' ? '' : isekaiTrope,
         pace,
       });
       setCards(res.cards);
@@ -140,6 +142,7 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
         custom_brief: customBrief,
         entry_mode: entryMode,
         start_mode: startMode,
+        isekai_trope: entryMode === 'native' ? '' : isekaiTrope,
         pace,
         narrative_style: narrativeStyle,
         narrative_structure: structure,
@@ -270,6 +273,23 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
           </button>
         ))}
       </div>
+
+      {entryMode !== 'native' && (
+        <div className="sz-row">
+          <span style={{ fontSize: 12, color: 'var(--g)' }}>✨ 经典日轻开局套路：</span>
+          {([
+            ['goddess', '🕊️ 面见神明·挑外挂 (美好世界式)'],
+            ['summon', '👑 王宫召唤·测废逆袭 (盾勇/退队式)'],
+            ['world_voice', '⚡ 世界之声·独有技能 (史莱姆式)'],
+            ['game_shutdown', '🎮 停服穿越·真身降临 (骨王式)'],
+            ['', '🎲 自由穿越落地'],
+          ] as const).map(([val, label]) => (
+            <button key={val || 'free'} type="button" className={`btn ${isekaiTrope === val ? 'primary' : ''}`} onClick={() => setIsekaiTrope(val)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <details className="hud-box" style={{ marginBottom: 16 }}>
         <summary style={{ cursor: 'pointer', color: 'var(--g)', fontSize: 13, fontWeight: 600 }}>

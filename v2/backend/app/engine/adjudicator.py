@@ -576,22 +576,38 @@ async def adjudicate_turn(
     """Produces a structured, verified Event before the Writer writes a single word."""
     if turn_no == 0:
         entry_mode = str(intent.get("entry_mode") or "native")
-        if entry_mode == "trans":
+        isekai_trope = str(intent.get("isekai_trope") or "")
+        if isekai_trope == "goddess":
+            wr = "必须完整演出经典的「面见神明·转生谈判」序章！神明用鲜活吐槽或愧疚语气交代离世原因，并当场摆出3个离谱又诱人的专属外挂/神装任玩家挑选（也留出讨价还价或把神明拐下去的余地），本回合绝不提前降临城镇！"
+            beat = "面见神明·挑选外挂"
+            hook = "神明笑眯眯或手忙脚乱地催你选外挂，等你开口提条件或做选择"
+        elif isekai_trope == "summon":
+            wr = "必须完整演出「王宫召唤·测废逆袭」序章！魔法阵亮起落地王宫，鉴定水晶把主角的逆天隐藏技能误判成无用杂役，周围贵族轻视嗤笑，但主角自己看到了逆天隐藏词条！"
+            beat = "王宫召唤·测废反差"
+            hook = "贵族正准备打发你走，你可以当场怼回去、趁机敲竹杠要盘缠、或潇洒离场试外挂"
+        elif isekai_trope == "world_voice":
+            wr = "必须完整演出「世界之声·连爆独有技能」序章！前世执念触发【世界之声】接连刷屏赐予离谱独有技能，睁眼落地异世界，立刻感受到新能力的强大与好玩！"
+            beat = "世界之声·神技觉醒"
+            hook = "睁眼看到异世界天空与发光的新技能，眼前立刻出现第一个可以试手的契机"
+        elif entry_mode == "trans":
             wr = "必须先完整写出主角从现代穿越/转生到异世界的落地过程与现代人震惊吐槽，再顺势引出眼前在场人物与开局钩子！"
             beat = "穿越落地与反差强钩子"
+            hook = "留下一个立刻能动手、吐槽或追问的具体眼前变数"
         elif entry_mode == "game":
             wr = "必须先写出游戏停服/登入异变、感官变真实与系统规则落地的瞬间，再顺势引出眼前活生生的NPC与开局冲突！"
             beat = "游戏穿越与感官震撼"
+            hook = "留下一个立刻能动手、吐槽或追问的具体眼前变数"
         else:
             wr = "用极具小说画面感与活生生的人物对话直接拉开序幕，自然交代世界现状与眼前目标。"
             beat = "开篇定调与强钩子"
+            hook = "留下一个立刻能动手、吐槽或追问的具体眼前变数"
         return {
             "event_summary": intent.get("opening_hook") or "故事正式拉开帷幕。",
             "world_reactions": wr,
             "emotional_beat": beat,
             "check": None,
             "mutations": {},
-            "hook_seed": "留下一个立刻能动手、吐槽或追问的具体眼前变数",
+            "hook_seed": hook,
             "suggested_options": [],
         }
 
@@ -607,7 +623,16 @@ async def adjudicate_turn(
         )
     elif buildup_streak >= 2 or pacing_speed == "fast":
         pacing_directive = (
-            f"\n【紧凑推进指令】最近已连续 {buildup_streak} 回合偏铺垫，请立刻给出实在的成长或爽点（升级/获宝/赚到钱/打赢一场痛快的架/结识靠谱新伙伴/完成委托/解锁新地点），不要原地打转！"
+            f"\n【紧凑推进与爽点波峰指令】最近已连续 {buildup_streak} 回合偏铺垫，请立刻制造一个**痛快的爽点波峰**（如：主角金手指/技能超规格发力让旁人下巴掉一地、破格获得强力装备或新技能、捡漏发财、傲娇对手吃瘪、或爽快升级/解锁新地图）！慷慨给正反馈，绝不抠门平淡！"
+        )
+
+    isekai_trope = str(intent.get("isekai_trope") or "")
+    cur_loc = str(state.get("location") or "")
+    if isekai_trope == "goddess" and turn_no <= 2 and any(k in cur_loc for k in ("神", "转生", "纯白", "星空", "空间")):
+        pacing_directive += (
+            "\n【面见神明谈判兑现指令】主角目前仍在转生神明空间！如果玩家本回合选定了外挂/神装、讨价还价成功、或要把神明本人一起拐去异世界："
+            "请务必通过 `skills_add` / `items_add` / `talents_add` **真真切切把玩家要到的外挂写入状态**（若拐走神明则把她保留为同行NPC），"
+            "并在谈判敲定后立刻用 `location_move` 把主角白光一闪正式传送到异世界初始城镇！"
         )
 
     inv_names = [f"{x['name']}×{x['quantity']}" for x in (state.get("inventory") or [])]
