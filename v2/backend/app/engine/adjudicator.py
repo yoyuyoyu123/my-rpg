@@ -607,7 +607,7 @@ async def adjudicate_turn(
         )
     elif buildup_streak >= 2 or pacing_speed == "fast":
         pacing_directive = (
-            f"\n【紧凑推进指令】最近已连续 {buildup_streak} 回合偏铺垫蓄力，请立刻推进实质性进展（揭示关键真相、发生直接交锋、转移到新地点、获得道具或解锁新地图节点/任务），不要在原地反复试探同一件事！"
+            f"\n【紧凑推进指令】最近已连续 {buildup_streak} 回合偏铺垫，请立刻给出实在的成长或爽点（升级/获宝/赚到钱/打赢一场痛快的架/结识靠谱新伙伴/完成委托/解锁新地点），不要原地打转！"
         )
 
     inv_names = [f"{x['name']}×{x['quantity']}" for x in (state.get("inventory") or [])]

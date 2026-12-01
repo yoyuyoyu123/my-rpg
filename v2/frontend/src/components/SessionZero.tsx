@@ -50,6 +50,7 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
   const [rulesetId, setRulesetId] = useState('wuji_hybrid');
   const [customBrief, setCustomBrief] = useState('');
   const [entryMode, setEntryMode] = useState<'native' | 'trans' | 'game'>('native');
+  const [startMode, setStartMode] = useState<'fresh' | 'preset'>('fresh');
   const [pace, setPace] = useState<'short' | 'medium' | 'long'>('medium');
 
   const [ontology, setOntology] = useState<OntologyCategory[]>([]);
@@ -116,6 +117,7 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
         opening_mode: openingMode,
         custom_brief: customBrief,
         entry_mode: entryMode,
+        start_mode: startMode,
         pace,
       });
       setCards(res.cards);
@@ -137,6 +139,7 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
         world_name: resolvedWorldName || customName || '无界',
         custom_brief: customBrief,
         entry_mode: entryMode,
+        start_mode: startMode,
         pace,
         narrative_style: narrativeStyle,
         narrative_structure: structure,
@@ -243,6 +246,15 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
           />
         </div>
       )}
+
+      <div className="sz-row">
+        <span style={{ fontSize: 12, color: 'var(--dm)' }}>起步方式：</span>
+        {([['fresh', '🌱 白板新号（从零成长）'], ['preset', '🎭 预设身份（自带处境）']] as const).map(([val, label]) => (
+          <button key={val} type="button" className={`btn ${startMode === val ? 'primary' : ''}`} onClick={() => setStartMode(val)}>
+            {label}
+          </button>
+        ))}
+      </div>
 
       <div className="sz-row">
         <span style={{ fontSize: 12, color: 'var(--dm)' }}>入场方式：</span>

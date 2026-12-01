@@ -79,6 +79,7 @@ export async function generateSessionZero(payload: {
   opening_mode?: string;
   custom_brief?: string;
   entry_mode: 'native' | 'trans' | 'game';
+  start_mode?: 'fresh' | 'preset';
   pace: string;
   provider?: string;
 }): Promise<{ world_name: string; cards: AnchorCard[]; warning?: string }> {
@@ -96,6 +97,7 @@ export async function createSession(payload: {
   world_name: string;
   custom_brief?: string;
   entry_mode: string;
+  start_mode?: 'fresh' | 'preset';
   pace: string;
   narrative_style: NarrativeStyle;
   narrative_structure?: Record<string, string>;

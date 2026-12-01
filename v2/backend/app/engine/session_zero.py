@@ -42,22 +42,22 @@ def _fallback_cards(world_name: str, entry_mode: str, custom_brief: str) -> list
     return [
         {
             "id": "card_1",
-            "title": "欠债破局者",
-            "protagonist_name": "沈昼",
-            "identity": custom_brief[:40] if custom_brief else f"{world_name}的落魄行家",
-            "location": f"{world_name}·外城渡口",
+            "title": "白板新人起步",
+            "protagonist_name": "林昼",
+            "identity": custom_brief[:40] if custom_brief else f"初来乍到的{world_name}新人",
+            "location": f"{world_name}·新人广场",
             "opening_hook": hook,
             "starting_items": [
-                {"id": "item_1", "name": "顺手旧工具", "category": "装备", "quantity": 1, "equipped": True, "description": "陪你混迹多年的趁手家伙"},
-                {"id": "item_2", "name": "泛黄凭证", "category": "凭证", "quantity": 1, "equipped": False, "description": "证明身份或债务期限的关键物件"},
+                {"id": "item_1", "name": "新手行囊", "category": "装备", "quantity": 1, "equipped": True, "description": "装满基础干粮与实用小物件的随身背包"},
+                {"id": "item_2", "name": "新手木牌", "category": "凭证", "quantity": 1, "equipped": False, "description": "刚领到的新人登记凭证，可以去接第一份简单委托"},
             ],
-            "currency_name": "货币",
-            "currency_amount": 15,
-            "talent": "临危稳手（高压或突发危机下检定+10）",
-            "skill": {"name": "行当基本功", "category": "专长", "realm": "入门", "proficiency": 40, "coefficient": 2.0, "description": "赖以谋生的看家本领"},
-            "npc": {"name": "老周", "role": "地头蛇掌柜", "speaking_style": "嗓门粗、句尾爱带反问", "micro_status": "敲着柜台等答复"},
-            "hidden_endings": ["还清旧账自立门户", "揭穿幕后黑手翻身扬名", "带着核心秘密远走新地界"],
-            "research_basis": "底层职业破局结构",
+            "currency_name": "金币",
+            "currency_amount": 20,
+            "talent": "悟性过人（初次尝试新技能或关键检定+10）",
+            "skill": {"name": "基础身法", "category": "专长", "realm": "入门", "proficiency": 35, "coefficient": 2.0, "description": "灵活实用的起步基本功"},
+            "npc": {"name": "阿晴", "role": "热心新人接待员", "speaking_style": "元气直爽、语速轻快", "micro_status": "笑着挥手招呼你过去"},
+            "hidden_endings": ["从无名新人成长为一代传奇", "白手起家打拼出属于自己的名号", "结交挚友游历四方逍遥自在"],
+            "research_basis": "经典白板新人从零成长结构",
         }
     ]
 
@@ -76,6 +76,7 @@ async def generate_anchor_cards(
     opening_mode: str = "",
     custom_brief: str = "",
     entry_mode: str = "native",
+    start_mode: str = "fresh",
     pace: str = "medium",
     provider: str | None = None,
     model: str | None = None,
@@ -139,28 +140,38 @@ async def generate_anchor_cards(
     )
 
     extra_section = f"【玩家高级自定义约束——最高优先级】\n{extra_block}" if extra_block else ""
+    start_mode_block = (
+        "【起步方式：🌱 白板新号（从零成长）——最高优先级！】\n"
+        "- 主角是**干干净净的 1 级新人/刚落地者/刚踏入社会的新手**！**严禁强塞狗血前史、旧账、血海深仇、通缉或背锅处境**，让玩家真正从零开始建立自己的人际网、装备与名声！\n"
+        "- 身份要简单自然、一秒有代入感（如：刚来城里准备注册的新人冒险者 / 刚穿越落地的无名小卒 / 刚入门的外门新弟子 / 刚盘下小铺的创业小白）。\n"
+        "- 开场遇到的第一位 NPC 必须是**阳光直爽、表里如一的正常引路人或同期伙伴**（如热情的公会前台、豪爽的铁匠大叔、一起报名的搞笑同期），身上**没有任何见不得人的秘密**！\n"
+        "- 短期目标（clear_goal）要简单实在、看得见摸得着（如：先去完成新人登记领第一份委托、赚到第一桶金换件趁手装备、或者试试刚觉醒的天赋）。"
+        if start_mode != "preset"
+        else "【起步方式：🎭 预设身份（自带处境开局）】主角开局已有明确的行业身份、现成的人际关系与眼前的具体处境/挑战，直接切入戏肉。"
+    )
 
-    prompt = f"""你是中文互动小说/AI跑团的 Session Zero 导演。
-请为玩家生成 **3 张风格迥异、极有网文追更感** 的开局锚定卡，彻底避免“不知道自己是谁、在哪、要干嘛”的空白开局！
+    prompt = f"""你是中文畅销网文与轻小说的 Session Zero 导演。
+请为玩家生成 **3 张风格迥异、极有代入感与追更欲** 的开局卡！
 
 【世界】{display_name}
 {world_info}
+{start_mode_block}
 {extra_section}
 【入场方式】{entry_desc}
 【篇幅】{pace}
-【551部作品研究库抽样参考（只借鉴抽象主角位置与开局结构，严禁照搬原作人名）】
+【551部作品研究库抽样参考（只借鉴抽象开局结构，严禁照搬原作人名）】
 {insp_lines or '无'}
 
 每张卡片必须满足：
-1. 有明确、符合本世界命名规矩的 **主角姓名 + 身份处境**（严禁留空或叫“无名旅人”）；
-2. 有明确、带世界观质感的 **具体开局地点**；
-3. 有 **2 句大白话「世界现状明牌」（world_premise）**：直接交代这个世界现在怎么运转、谁掌权/谁在斗、眼下最大的危机或机遇是什么，让玩家 3 秒看懂世界！
-4. 有 **1 句极其具体的「当前目标与利害」（clear_goal）**：告诉玩家你现在最紧迫要干成什么事、做成有什么好处、拖下去会丢什么！
-5. 有 **1 个立刻有张力的开场处境（opening_hook）**（严禁云里雾里装深沉，禁止刮锅底/填表等无聊微操）；
-6. 有 **2–3 件具体随身物品**（贴合身份与处境）和合理的初始货币（穷困就少给，富贵就多给）；
-7. 有 **1 条带明确触发条件与+10效果的天赋**（格式：`天赋名（触发条件与+10增益）`）和 **1 个落地技能**；
-8. 有 **1 位开场就在场的具名 NPC**（带 `speaking_style` 口癖与 `micro_status` 2-6字微状态，**说话直给干货或明码标价，绝不当谜语人**）；
-9. 有 **3 个隐藏候选结局（hidden_endings）** 供后续规划器埋伏笔。
+1. 有明确、符合本世界命名规矩的 **主角姓名 + 身份起步**（严禁留空或叫“无名旅人”）；
+2. 有明确、有生活气息的 **具体开局地点**；
+3. 有 **2 句大白话「世界现状明牌」（world_premise）**：用轻松直白的话交代这个世界怎么玩、有什么核心规则（如公会等级/修仙境界/赚钱门路），让玩家 3 秒看懂世界！
+4. 有 **1 句简单具体的「起步目标」（clear_goal）**：告诉玩家眼前最直接能干成的一件小事及实在回报；
+5. 有 **1 个生动有画面感的开场一幕（opening_hook）**（像正统网文/轻小说第一章，有烟火气与趣味感）；
+6. 有 **2–3 件朴实有用的初始物品**和合理的起步资金；
+7. 有 **1 条带明确触发条件与+10效果的天赋**（格式：`天赋名（触发条件与+10增益）`）和 **1 个起步技能**；
+8. 有 **1 位开场就在场的具名 NPC**（带 `speaking_style` 口癖与 `micro_status` 2-6字微状态，**性格直爽鲜活、表里如一，绝不装深沉**）；
+9. 有 **3 个长线成长愿景（hidden_endings）**（如成长为传奇、建立势力、逍遥游历等）。
 
 只输出合法 JSON 对象：
 {{"cards":[{{"id":"card_1","title":"4-8字吸睛标题","protagonist_name":"姓名","identity":"具体身份与当前处境","location":"具体地点名","world_premise":"1-2句大白话交代世界核心规则、主要势力与眼下局势","clear_goal":"1句极其具体的短期目标与奖惩利害","opening_hook":"2-3句有画面感和直接冲突的开场处境","starting_items":[{{"id":"it_1","name":"物品名","category":"武器/工具/凭证/消耗品","quantity":1,"equipped":true,"description":"简短描述"}}],"currency_name":"银两/铜币/信用点/金币等","currency_amount":15,"talent":"天赋名（具体触发场景检定+10）","skill":{{"name":"技能名","category":"类别","realm":"入门","proficiency":35,"coefficient":2.0,"description":"简短效果"}},"npc":{{"name":"NPC姓名","role":"身份","speaking_style":"说话口癖","micro_status":"2-6字此刻动作神态"}},"hidden_endings":["候选结局1","候选结局2","候选结局3"],"research_basis":"借鉴的结构一句话"}}]}}"""

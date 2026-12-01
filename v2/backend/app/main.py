@@ -123,6 +123,7 @@ class SessionZeroReq(BaseModel):
     opening_mode: str = ""
     custom_brief: str = ""
     entry_mode: str = "native"  # native | trans | game
+    start_mode: str = "fresh"  # fresh | preset
     pace: str = "medium"
     provider: str | None = None
     model: str | None = None
@@ -133,6 +134,7 @@ class CreateSessionReq(BaseModel):
     world_name: str
     custom_brief: str = ""
     entry_mode: str = "native"
+    start_mode: str = "fresh"
     pace: str = "medium"
     narrative_style: str = "webnovel"
     narrative_structure: dict[str, str] = Field(default_factory=dict)
@@ -216,6 +218,7 @@ async def session_zero(req: SessionZeroReq) -> dict[str, Any]:
         opening_mode=req.opening_mode,
         custom_brief=req.custom_brief,
         entry_mode=req.entry_mode,
+        start_mode=req.start_mode,
         pace=req.pace,
         provider=req.provider,
         model=req.model,
@@ -278,6 +281,7 @@ def create_session(req: CreateSessionReq) -> dict[str, Any]:
         "world_name": req.world_name,
         "custom_brief": req.custom_brief,
         "entry_mode": req.entry_mode,
+        "start_mode": req.start_mode,
         "narrative_structure": {k: v for k, v in (req.narrative_structure or {}).items() if v},
         "world_builder": {k: v for k, v in (req.world_builder or {}).items() if v},
         "identity_map": {k: v for k, v in (req.identity_map or {}).items() if v},
