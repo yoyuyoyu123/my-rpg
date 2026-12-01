@@ -159,6 +159,7 @@ async def run_turn_stream(
             player_input=player_input,
             style=chosen_style,
             turn_no=next_turn,
+            pacing_speed=pacing_speed,
         )
 
         t_w0 = time.perf_counter()
@@ -219,9 +220,9 @@ async def run_turn_stream(
                 chapters.append(ch)
                 deltas.append(f"📚 自动归档：{ch['title']}")
 
-        # Layer 0: Living World Autonomous Pulse (runs after prose so zero first-token latency!)
+        # Layer 0: Living World Autonomous Pulse (paused in 'free' relaxed mode so nothing interrupts cozy/steady flow!)
         world_iv = int((intent.get("mechanics") or {}).get("world_sim_interval", 3) or 0)
-        if next_turn > 0 and world_iv > 0 and next_turn % world_iv == 0:
+        if pacing_speed != "free" and next_turn > 0 and world_iv > 0 and next_turn % world_iv == 0:
             pulse = await tick_living_world(
                 intent=intent,
                 state=new_state,

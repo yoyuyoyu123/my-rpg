@@ -28,7 +28,7 @@ interface Props {
   temperature: number;
   fontSize: number;
   enableChecks: boolean;
-  pacingSpeed: 'normal' | 'fast';
+  pacingSpeed: 'free' | 'normal' | 'fast';
   busy: boolean;
   onChangeTab: (t: DrawerTab) => void;
   onCloseMobile: () => void;
@@ -68,7 +68,7 @@ interface Props {
   onChangeTemperature: (t: number) => void;
   onChangeFontSize: (fs: number) => void;
   onChangeEnableChecks: (v: boolean) => void;
-  onChangePacingSpeed: (v: 'normal' | 'fast') => void;
+  onChangePacingSpeed: (v: 'free' | 'normal' | 'fast') => void;
   onRollback: () => void;
   onForkSave: () => void;
   onExportNovel: () => void;
@@ -522,10 +522,11 @@ export const SideDrawer: React.FC<Props> = ({
                 className="btn"
                 style={{ width: '100%', marginTop: 4 }}
                 value={pacingSpeed}
-                onChange={(e) => onChangePacingSpeed(e.target.value as 'normal' | 'fast')}
+                onChange={(e) => onChangePacingSpeed(e.target.value as 'free' | 'normal' | 'fast')}
               >
+                <option value="free">☁️ 自由慢游（初版 1.0 手感 · 绝不催进度）</option>
+                <option value="normal">📖 正常节奏（稳步推进）</option>
                 <option value="fast">⚡ 紧凑爽推（防拖沓，2回合必见推进）</option>
-                <option value="normal">📖 正常节奏（细水长流）</option>
               </select>
             </label>
             <label style={{ fontSize: 12, color: 'var(--dm)', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>

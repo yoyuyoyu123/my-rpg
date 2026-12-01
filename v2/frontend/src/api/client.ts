@@ -98,7 +98,7 @@ export async function createSession(payload: {
   world_name: string;
   custom_brief?: string;
   entry_mode: string;
-  start_mode?: 'fresh' | 'preset';
+  start_mode?: 'fresh' | 'preset' | 'qa';
   isekai_trope?: string;
   pace: string;
   narrative_style: NarrativeStyle;
@@ -562,7 +562,7 @@ export async function streamTurn(
     style: NarrativeStyle;
     temperature?: number;
     enable_checks?: boolean;
-    pacing_speed?: 'normal' | 'fast';
+    pacing_speed?: 'free' | 'normal' | 'fast';
     provider?: string;
   },
   handlers: StreamHandlers,

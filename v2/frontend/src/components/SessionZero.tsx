@@ -162,6 +162,52 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
     }
   };
 
+  const handleQuickQAStart = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const wName = worldId === '__custom__' ? (customName.trim() || '自定义世界') : (currentWorld?.name || '无界');
+      const bundle = await createSession({
+        world_id: worldId,
+        world_name: wName,
+        custom_brief: customBrief,
+        entry_mode: entryMode,
+        start_mode: 'qa',
+        isekai_trope: entryMode === 'native' ? '' : isekaiTrope,
+        pace,
+        narrative_style: narrativeStyle,
+        narrative_structure: structure,
+        world_builder: worldBuilder,
+        identity_map: identityMap,
+        selected_tags: selectedTags,
+        custom_attrs: customAttrs,
+        solo_mode: soloMode,
+        ruleset_id: rulesetId,
+        card: {
+          id: 'qa_blank',
+          title: '自由问答开局',
+          protagonist_name: protagName.trim() || '旅人',
+          identity: '刚踏入此界的自由新号（由开局问答决定）',
+          location: entryMode === 'trans' ? '纯白转生空间 · 起点' : `${wName} · 起点`,
+          opening_hook: '一切从简，通过轻松的开局问答决定你想怎么玩。',
+          starting_items: [],
+          currency_name: '金币',
+          currency_amount: 10,
+          talent: '',
+          skill: { name: '', category: '', realm: '', proficiency: 0, coefficient: 1, description: '' },
+          npc: { name: '', role: '', speaking_style: '', micro_status: '' },
+          hidden_endings: [],
+          research_basis: '初版 1.0 自由问答建角',
+        },
+      });
+      onSessionReady(bundle, true);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleImportModuleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -468,8 +514,11 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
       </details>
 
       <div className="sz-row">
-        <button type="button" className="btn primary" style={{ padding: '9px 18px', fontSize: 14 }} disabled={loading} onClick={handleGenerate}>
-          {loading ? '正在从研究库抽样锚定卡…' : cards.length ? '🎲 重抽 3 张开局卡' : '✨ 生成 3 张开局锚定卡'}
+        <button type="button" className="btn primary" style={{ padding: '9px 18px', fontSize: 14 }} disabled={loading} onClick={() => void handleQuickQAStart()}>
+          {loading ? '正在进入开局问答…' : '☁️ 一切从简 · 直接开局问答（初版 1.0 手感）'}
+        </button>
+        <button type="button" className="btn" style={{ padding: '9px 14px', fontSize: 13 }} disabled={loading} onClick={handleGenerate}>
+          {loading ? '正在抽样开局卡…' : cards.length ? '🎲 重抽 3 张开局卡' : '✨ 生成 3 张开局锚定卡'}
         </button>
         <label className="btn" style={{ cursor: 'pointer', padding: '9px 14px', fontSize: 13 }}>
           📦 导入跑团模组包 (.json)

@@ -59,7 +59,7 @@ export const App: React.FC = () => {
   const [temperature, setTemperature] = useState<number>(0.82);
   const [fontSize, setFontSize] = useState<number>(15);
   const [enableChecks, setEnableChecks] = useState<boolean>(true);
-  const [pacingSpeed, setPacingSpeed] = useState<'normal' | 'fast'>('fast');
+  const [pacingSpeed, setPacingSpeed] = useState<'free' | 'normal' | 'fast'>('free');
   const [sessions, setSessions] = useState<Array<{ id: string; title: string; world_name: string; turn_no: number; updated_at: string }>>([]);
   const [active, setActive] = useState<SessionBundle | null>(null);
   const [style, setStyle] = useState<NarrativeStyle>('lightnovel');

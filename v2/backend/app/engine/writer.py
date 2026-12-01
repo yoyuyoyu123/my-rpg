@@ -51,6 +51,7 @@ def build_writer_messages(
     player_input: str,
     style: str,
     turn_no: int,
+    pacing_speed: str = "free",
 ) -> list[dict[str, str]]:
     world = get_world(intent.get("world_id", ""))
     world_flavor = (world or {}).get("flavor") or ""
@@ -133,9 +134,17 @@ def build_writer_messages(
     world_premise = str(intent.get("world_premise") or "")
     clear_goal = str(intent.get("clear_goal") or "")
     entry_mode = str(intent.get("entry_mode") or "native")
+    start_mode = str(intent.get("start_mode") or "fresh")
     isekai_trope = str(intent.get("isekai_trope") or "")
 
-    if turn_no == 0 and isekai_trope == "goddess":
+    if turn_no == 0 and start_mode == "qa":
+        entry_directive = (
+            "【☁️ 初版 1.0 极简开局问答模式】\n"
+            "先不急着替玩家定死身份和剧情！请用轻松、带点幽默和温度的引路人（或转生神明）口吻，简短欢迎玩家来到这个世界，"
+            "然后抛出 **3 个轻松好玩的小问题**（① 想怎么起步：平稳修炼升级 / 轻松俏皮日常 / 经典面见神明挑外挂？ ② 想要什么性格或初始小特长？ ③ 希望身边先遇到什么类型的伙伴/NPC？），"
+            "并在结尾给 3–4 个一键开玩的快捷回答选项，也欢迎玩家直接打字随心发挥！"
+        )
+    elif turn_no == 0 and isekai_trope == "goddess":
         entry_directive = (
             "【序章演出铁律：🕊️ 经典日轻「面见神明·挑外挂」环节！】\n"
             "主角刚离世来到纯白/星空转生空间，对面坐着性格鲜明的神明/女神！\n"
@@ -208,6 +217,12 @@ def build_writer_messages(
     ]
     compact_context = "\n".join(x for x in optional_notes if x)
 
+    pace_note = (
+        "自由慢游：100% 顺着玩家的步调写，留足轻松日常、人物打趣/暧昧互动与平稳修炼成长的呼吸感，不催进度不赶场。"
+        if pacing_speed == "free"
+        else ("开篇第一章 480–720 字，完整写活入场画面与第一幕交锋。" if turn_no == 0 else "340–540 字，赶路一句带过，重点写眼前人物交锋、心理吐槽与实在收获。")
+    )
+
     system_prompt = f"""你是畅销轻小说与网文的金牌执笔作家。请把「本回合已裁定事件」写成**有呼吸感、有对话、有画面、让人想追更**的小说正文（以“你”为主视角，严禁替玩家做决定）。
 {exemplar_block}
 【当前场景】{intent.get('world_name')}｜第{wt.get('day',1)}天 · {wt.get('period','黄昏')} · {wt.get('weather','阴云')}
@@ -223,7 +238,7 @@ def build_writer_messages(
 
 【三条写作铁律】
 1. **像小说一样演出来**：用活生生的对话、小动作、环境声色和贴身内心戏讲故事；禁用“你成功地完成了 / 这让你意识到 / 空气中弥漫着难以言喻的”等 AI 播报腔；人物直率鲜活、表里如一（除非本局明确是悬疑/暗黑题材，否则不搞故弄玄虚）。
-2. **字数与节奏**：{('开篇第一章 480–720 字，完整写活入场画面与第一幕交锋。' if turn_no == 0 else '340–540 字，赶路一句带过，重点写眼前人物交锋、心理吐槽与实在收获。')}
+2. **字数与节奏**：{pace_note}
 3. **结尾选项**：正文结束后空一行，单独写一行 `选项：`，再给 3–4 条编号行动选项（`1 ...` `2 ...` `3 ...`），至少 1 条联动背包物品/技能，至少 1 条带 CRPG 检定标签（如 `[感知]` `[话术]` `[力量]` `[潜行]` `[智识]`）。不要输出 JSON 或状态栏。"""
 
     msgs: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
@@ -234,7 +249,13 @@ def build_writer_messages(
             msgs.append({"role": "assistant", "content": h["narrative"]})
 
     if turn_no == 0:
-        if isekai_trope == "goddess":
+        if start_mode == "qa":
+            user_msg = (
+                f"【初版 1.0 自由问答开局】我刚进入「{intent.get('world_name') or '无界'}」世界，先不要帮我定死复杂的身份和剧情！"
+                "请用轻松友好的引路人（或转生神明）口吻欢迎我，抛出 3 个简单好玩的小问题让我自己定调（平稳修炼升级 / 轻松俏皮日常 / 面见神明挑外挂等），"
+                "并在末尾“选项：”里给出 3–4 个快捷起步方向，也欢迎我直接打字随心聊！"
+            )
+        elif isekai_trope == "goddess":
             user_msg = (
                 f"序章【面见神明】：我（{state.get('name')}）刚意外离世，睁眼来到「{state.get('location')}」，见到了负责转生的神明！"
                 "请完整演出神明吐槽/道歉、并摊开 3 个离谱又好玩的专属外挂/神装让我挑（甚至可以讨价还价或拐走神明）的经典日轻名场面！"

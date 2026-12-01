@@ -7,7 +7,7 @@ interface Props {
   clocks: ClockEntry[];
   turns: TurnRecord[];
   enableChecks: boolean;
-  pacingSpeed: 'normal' | 'fast';
+  pacingSpeed: 'free' | 'normal' | 'fast';
   temperature: number;
   onDebugMutate: (payload: { action: string; key?: string; value?: number; text?: string }) => void;
 }

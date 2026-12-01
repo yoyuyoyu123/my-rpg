@@ -576,7 +576,18 @@ async def adjudicate_turn(
     """Produces a structured, verified Event before the Writer writes a single word."""
     if turn_no == 0:
         entry_mode = str(intent.get("entry_mode") or "native")
+        start_mode = str(intent.get("start_mode") or "fresh")
         isekai_trope = str(intent.get("isekai_trope") or "")
+        if start_mode == "qa":
+            return {
+                "event_summary": f"欢迎来到「{intent.get('world_name') or '无界'}」——一切从简，先用轻松的开局问答定下你想怎么玩！",
+                "world_reactions": "像无界 1.0 早期版本那样，用轻松友好的引路人/神明口吻和玩家聊几句，问清楚玩家想以什么身份起步、想走平稳升级还是轻松日常（甚至带点俏皮暧昧互动）、想要什么初始小特长，完全由玩家自己决定开局！",
+                "emotional_beat": "自由问答建角",
+                "check": None,
+                "mutations": {},
+                "hook_seed": "把开局决定权完全交还给玩家，给出 3-4 个轻松有趣的快捷起步方向，也欢迎玩家自由发挥",
+                "suggested_options": [],
+            }
         if isekai_trope == "goddess":
             wr = "必须完整演出经典的「面见神明·转生谈判」序章！神明用鲜活吐槽或愧疚语气交代离世原因，并当场摆出3个离谱又诱人的专属外挂/神装任玩家挑选（也留出讨价还价或把神明拐下去的余地），本回合绝不提前降临城镇！"
             beat = "面见神明·挑选外挂"
@@ -611,12 +622,18 @@ async def adjudicate_turn(
             "suggested_options": [],
         }
 
-    # Anti-stall pacing enforcement: check recent beats & full clocks!
+    # Anti-stall pacing enforcement: respect 'free' (early Wuji 1.0 relaxed mode) with ZERO pushy rushing!
     recent_beats = [str((h.get("event") or {}).get("emotional_beat") or "") for h in recent_history[-3:]]
     buildup_streak = sum(1 for b in recent_beats if b in ("蓄力", "铺垫", "推进", ""))
     full_clocks = [c["name"] for c in clocks if int(c.get("filled") or 0) >= int(c.get("size") or 6)]
     pacing_directive = ""
-    if full_clocks:
+    if pacing_speed == "free":
+        pacing_directive = (
+            "\n【☁️ 自由慢游模式（初版 1.0 手感）——最高优先级】"
+            "彻底放慢节奏，100% 顺着玩家的兴致走！玩家想平稳修炼打磨境界、想逛街吃饭、想和同伴/喜欢的角色轻松闲聊打趣或发展俏皮暧昧日常，就细水长流地陪着演！"
+            "严禁催进度、严禁强行切场景、严禁突然空降莫名其妙的危机或主线催命！"
+        )
+    elif full_clocks:
         pacing_directive = (
             f"\n【强制爆发指令——进度钟「{'、'.join(full_clocks)}」已满！】"
             "严禁继续蓄力或原地扯皮！本回合必须兑现爆发/转折/冲突结果或给出明确收获/新地点/新任务，把emotional_beat设为「爆发」或「转场」或「收获」。"
