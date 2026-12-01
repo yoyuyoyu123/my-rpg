@@ -7,7 +7,7 @@ COPY v2/frontend/ ./
 RUN npm run build
 
 # Stage 2: Lightweight Python Runtime (e2-micro 1 GB RAM friendly)
-FROM python:3.11-slim
+FROM python:3.12-slim
 WORKDIR /app
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

@@ -138,12 +138,14 @@ async def generate_anchor_cards(
         for x in inspirations
     )
 
+    extra_section = f"【玩家高级自定义约束——最高优先级】\n{extra_block}" if extra_block else ""
+
     prompt = f"""你是中文互动小说/AI跑团的 Session Zero 导演。
 请为玩家生成 **3 张风格迥异、极有网文追更感** 的开局锚定卡，彻底避免“不知道自己是谁、在哪、要干嘛”的空白开局！
 
 【世界】{display_name}
 {world_info}
-{('【玩家高级自定义约束——最高优先级】\n' + extra_block) if extra_block else ''}
+{extra_section}
 【入场方式】{entry_desc}
 【篇幅】{pace}
 【551部作品研究库抽样参考（只借鉴抽象主角位置与开局结构，严禁照搬原作人名）】
