@@ -1,0 +1,16 @@
+services:
+  wuji-v2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: wuji-rpg-v2
+    restart: unless-stopped
+    ports:
+      - "${WUJI_PORT:-18800}:18800"
+    env_file:
+      - .env
+    environment:
+      WUJI_V2_DATA_DIR: /app/v2/backend/data
+      WUJI_V2_STATIC_DIR: /app/v2/frontend/dist
+    volumes:
+      - ./wuji_data:/app/v2/backend/data

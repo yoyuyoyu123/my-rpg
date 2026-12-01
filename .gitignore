@@ -13,3 +13,4 @@ __pycache__/
 *.db-wal
 *.db-shm
 v2/frontend/dist/
+wuji_data/
