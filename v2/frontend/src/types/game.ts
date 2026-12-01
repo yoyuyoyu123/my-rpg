@@ -474,5 +474,5 @@ export interface SessionBundle {
   npcs: NpcEntry[];
 }
 
-export type NarrativeStyle = 'webnovel' | 'theater' | 'realistic';
+export type NarrativeStyle = 'lightnovel' | 'webnovel' | 'theater' | 'realistic';
 export type ReadingTheme = 'darkgold' | 'bamboo' | 'sakura' | 'parchment';

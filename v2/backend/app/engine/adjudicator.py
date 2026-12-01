@@ -575,13 +575,23 @@ async def adjudicate_turn(
 ) -> dict[str, Any]:
     """Produces a structured, verified Event before the Writer writes a single word."""
     if turn_no == 0:
+        entry_mode = str(intent.get("entry_mode") or "native")
+        if entry_mode == "trans":
+            wr = "必须先完整写出主角从现代穿越/转生到异世界的落地过程与现代人震惊吐槽，再顺势引出眼前在场人物与开局钩子！"
+            beat = "穿越落地与反差强钩子"
+        elif entry_mode == "game":
+            wr = "必须先写出游戏停服/登入异变、感官变真实与系统规则落地的瞬间，再顺势引出眼前活生生的NPC与开局冲突！"
+            beat = "游戏穿越与感官震撼"
+        else:
+            wr = "用极具小说画面感与活生生的人物对话直接拉开序幕，自然交代世界现状与眼前目标。"
+            beat = "开篇定调与强钩子"
         return {
             "event_summary": intent.get("opening_hook") or "故事正式拉开帷幕。",
-            "world_reactions": "按开局锚定卡的地点、在场人物与眼前局势直接入戏。",
-            "emotional_beat": "开篇定调与强钩子",
+            "world_reactions": wr,
+            "emotional_beat": beat,
             "check": None,
             "mutations": {},
-            "hook_seed": "留下一个立刻能动手或追问的具体变数",
+            "hook_seed": "留下一个立刻能动手、吐槽或追问的具体眼前变数",
             "suggested_options": [],
         }
 

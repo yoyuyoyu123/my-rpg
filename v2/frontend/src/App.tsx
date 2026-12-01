@@ -511,8 +511,9 @@ export const App: React.FC = () => {
           <small>{active ? `${active.world_name} · ${active.state.name}` : '三层叙事引擎 · 551 部作品研究库'}</small>
         </div>
         <div className="top-controls">
-          <select value={style} onChange={(e) => setStyle(e.target.value as NarrativeStyle)} title="GM 叙事风格">
-            <option value="webnovel">🔥 网文爽感 GM</option>
+          <select value={style} onChange={(e) => setStyle(e.target.value as NarrativeStyle)} title="叙事文风">
+            <option value="lightnovel">🌸 轻小说流</option>
+            <option value="webnovel">🔥 网文爽感流</option>
             <option value="theater">🎭 剧场对白流</option>
             <option value="realistic">📜 写实白描</option>
           </select>
