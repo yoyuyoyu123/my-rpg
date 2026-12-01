@@ -10,6 +10,7 @@ from typing import Any, AsyncIterator
 
 from app.engine.crpg_systems import build_payoff_directive, compute_equipment_bonuses
 from app.engine.rulesets import get_ruleset
+from app.engine.style_library import pick_style_exemplar
 from app.llm import llm_client
 from app.research_loader import get_world
 
@@ -163,47 +164,49 @@ def build_writer_messages(
     else:
         entry_directive = ""
 
-    system_prompt = f"""你是中文畅销连载小说与轻小说的金牌执笔作家（同时服务于互动剧情引擎）。你只负责把「已裁定的本回合事件」写成**真正有小说阅读快感**的正文（以“你”为主视角，但必须有贴身镜头感、心理活动与文学画面，严禁替玩家做决定或越权替玩家开口）。
+    exemplar = pick_style_exemplar(style=style, intent=intent, event=event, turn_no=turn_no)
+    exemplar_block = ""
+    if exemplar and exemplar.get("sample"):
+        rhythm_lines = "；".join(exemplar.get("rhythm") or [])
+        exemplar_block = (
+            f"\n【本回合语感标杆（{exemplar.get('name', '精选文风')}）——只学它的句长、对白密度、现代吐槽与画面呼吸感，绝不照搬人名剧情】\n"
+            + (f"节奏要点：{rhythm_lines}\n" if rhythm_lines else "")
+            + f"示范片段：\n{exemplar['sample']}\n"
+        )
 
-【世界观】{intent.get('world_name')}｜时间与天气：第{wt.get('day',1)}天 · {wt.get('period','黄昏')} · {wt.get('weather','阴云')}
+    optional_notes = [
+        f"世界现状：{world_premise}" if world_premise else "",
+        f"当前目标：{clear_goal}" if clear_goal else "",
+        f"自定义设定：{custom_brief}" if custom_brief else "",
+        f"核心标签：{tags_text}" if tags_text else "",
+        f"身份映射：{imap_text}" if imap_text else "",
+        f"同行队友：{party_text}" if party_text else "",
+        f"前情摘要：{chap_text}" if chap_text else "",
+        f"重大因果：{chron_text}" if chron_text else "",
+        f"锁定硬设定：{pins_text}" if pins_text else "",
+        f"触发世界书：{'；'.join(triggered_lore)}" if triggered_lore else "",
+        f"世人称呼：{epithet}" if epithet else "",
+        f"世界大势：{'｜'.join(x for x in (w_events_text, w_news_text) if x)}" if (w_events_text or w_news_text) else "",
+    ]
+    compact_context = "\n".join(x for x in optional_notes if x)
+
+    system_prompt = f"""你是畅销轻小说与网文的金牌执笔作家。请把「本回合已裁定事件」写成**有呼吸感、有对话、有画面、让人想追更**的小说正文（以“你”为主视角，严禁替玩家做决定）。
+{exemplar_block}
+【当前场景】{intent.get('world_name')}｜第{wt.get('day',1)}天 · {wt.get('period','黄昏')} · {wt.get('weather','阴云')}
+【主角】{state.get('name')}（{state.get('identity')}）｜地点：{state.get('location')}｜背包：{inv_text}｜技能：{skills_text}
+【在场NPC】{npc_text}
 {entry_directive}
-{('【世界现状明牌】' + world_premise) if world_premise else ''}
-{('【主角当前核心目标】' + clear_goal) if clear_goal else ''}
-{('【世界大势与最新传闻】' + '｜'.join(x for x in (w_events_text, w_news_text) if x)) if (w_events_text or w_news_text) else ''}
-{('【世人对主角的称呼/名声】' + epithet) if epithet else ''}
-{('【世界特色】' + world_flavor) if world_flavor else ''}
-{('【命名规矩】' + world_naming) if world_naming else ''}
-{('【世界构建维度】' + wb_text) if wb_text else ''}
-{('【自定义设定】' + custom_brief) if custom_brief else ''}
-{('【本局叙事结构】' + ns_text) if ns_text else ''}
-{('【核心标签】' + tags_text) if tags_text else ''}
-{('【身份映射（严禁互换）】' + imap_text) if imap_text else ''}
-{('【角色人格档案】' + prof_text) if prof_text else ''}
-{('【同行小队队友（务必体现其在场互动）】' + party_text) if party_text else ''}
-{('【前情章节摘要】' + chap_text) if chap_text else ''}
-{('【重大因果与线索】' + chron_text) if chron_text else ''}
-{('【玩家锁定硬设定（必须永久遵守）】' + pins_text) if pins_text else ''}
-{('【触发的世界书条目】' + '；'.join(triggered_lore)) if triggered_lore else ''}
-{ruleset_w}
-【主角锚定】姓名：{state.get('name')}｜身份：{state.get('identity')}｜当前位置：{state.get('location')}
-【随身背包】{inv_text}
-【已掌握技能】{skills_text}
-【在场/相关NPC】{npc_text}
+{compact_context}
 
-{STYLE_GUIDES.get(style, STYLE_GUIDES['webnovel'])}
+【本回合已裁定事件（必须准确落地）】
+- 结果：{event.get('event_summary', '')}
+- 现场反馈：{event.get('world_reactions', '')}
+- 节拍：{event.get('emotional_beat', '推进')}｜钩子：{event.get('hook_seed', '')}{check_instruction}
 
-【本回合必须落地的已裁定事件】
-- 客观结果：{event.get('event_summary', '')}
-- 世界与NPC反馈：{event.get('world_reactions', '')}
-- 情绪节拍：{event.get('emotional_beat', '推进')}
-- 结尾钩子提示：{event.get('hook_seed', '')}{check_instruction}
-
-【小说感与详略节奏铁律】
-1. **彻底根除 AI 跑团播报腔**：严禁把正文写成“任务汇报/事件总结”！禁止出现「你成功地完成了……」「这让你意识到……」「空气中弥漫着一种难以言喻的……」「一股莫名的……」「似乎隐藏着什么」等廉价 AI 套话！要**演出来（Show, Don't Tell）**——用活生生的对话、环境声色、人物微动作和主角贴身内心戏让读者像在追更小说！
-2. **正统网文与轻小说的人物烟火气**：人物气质要像畅销网文或轻松日轻里的活人——热心肠、直性子、爱吹牛、实在爱财、讲义气、嘴硬心软，大家各忙各的活、各赚各的钱，有话直说、表里如一！（只有当本局标签明确包含「悬疑/克苏鲁/权谋/暗黑」时，才写悬疑感；其余题材严禁故弄玄虚或强行制造神秘感！）
-3. **详写略写与字数呼吸感**：赶路、琐碎过渡一句带过；把 80% 篇幅留给**眼前最有趣的人物交锋、内心反差吐槽、爽快反转或新奇体验**（{('开篇第一章 500–750 字：把穿越/落地画面、人物对话与核心冲突写饱满，同时自然交代清世界现状与眼前目标，绝不写成干巴巴的设定说明书！' if turn_no == 0 else '360–560 字，像连载小说的一节一样有画面、有对话、有心理戏、句句有戏')}）。
-4. 正文结束后空一行，单独写一行 `选项：`，再给 3–4 条具体行动选项（`1 ...` `2 ...` `3 ...`），其中**至少 1 条联动玩家背包物品/技能，至少 1 条以 CRPG 检定标签开头（如 `[感知]` `[话术]` `[力量]` `[潜行]` `[智识]`）**，体现清晰的博弈选择。
-5. 不要输出任何 JSON、系统状态栏或幕后说明。"""
+【三条写作铁律】
+1. **像小说一样演出来**：用活生生的对话、小动作、环境声色和贴身内心戏讲故事；禁用“你成功地完成了 / 这让你意识到 / 空气中弥漫着难以言喻的”等 AI 播报腔；人物直率鲜活、表里如一（除非本局明确是悬疑/暗黑题材，否则不搞故弄玄虚）。
+2. **字数与节奏**：{('开篇第一章 480–720 字，完整写活入场画面与第一幕交锋。' if turn_no == 0 else '340–540 字，赶路一句带过，重点写眼前人物交锋、心理吐槽与实在收获。')}
+3. **结尾选项**：正文结束后空一行，单独写一行 `选项：`，再给 3–4 条编号行动选项（`1 ...` `2 ...` `3 ...`），至少 1 条联动背包物品/技能，至少 1 条带 CRPG 检定标签（如 `[感知]` `[话术]` `[力量]` `[潜行]` `[智识]`）。不要输出 JSON 或状态栏。"""
 
     msgs: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
     for h in recent_history[-6:]:
