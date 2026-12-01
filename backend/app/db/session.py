@@ -33,6 +33,23 @@ engine = create_async_engine(
     future=True,
 )
 
+def _attach_sqlite_pragmas() -> None:
+    from sqlalchemy import event
+
+    @event.listens_for(engine.sync_engine, "connect")
+    def _set_sqlite_pragmas(dbapi_connection, _connection_record) -> None:
+        cursor = dbapi_connection.cursor()
+        try:
+            cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA synchronous=NORMAL")
+            cursor.execute("PRAGMA busy_timeout=5000")
+            cursor.execute("PRAGMA foreign_keys=ON")
+        finally:
+            cursor.close()
+
+
+_attach_sqlite_pragmas()
+
 SessionLocal = async_sessionmaker(
     engine,
     class_=AsyncSession,

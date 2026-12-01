@@ -1,0 +1,218 @@
+{
+  "version": "2.0",
+  "license_notice": "Built on open SRD/CC-BY-4.0 (WotC D&D 5e SRD 5.1/5.2 via Open5e), ORC License (Pathfinder 2e & BRP/CoC-style d100 core), CC-BY (Blades in the Dark), plus CRPG tactical mechanics inspired by Baldur's Gate 3, Divinity: Original Sin 2, and Disco Elysium.",
+  "rulesets": [
+    {
+      "id": "wuji_hybrid",
+      "name": "无界融合 CRPG",
+      "short": "无界融合",
+      "badge": "推荐 · 全能",
+      "inspired_by": ["博德之门3", "神界：原罪2", "克苏鲁的召唤7e", "开拓者2e", "极乐迪斯科"],
+      "dice_core": "d100_roll_over",
+      "summary": "融合 5e 优势/劣势、CoC 烧幸运与孤注一掷、PF2e 四级成功度、DOS2 元素地表联动与极乐迪斯科被动技能低语，一套通吃十大世界。",
+      "meta_resources": [
+        {"key": "激励", "init": 2, "max": 3, "desc": "消耗 1 点重掷失败检定（博德3/PF2e英雄点）"},
+        {"key": "幸运", "init": 50, "max": 99, "desc": "1:1 烧点修正检定差值改命（CoC 7e）"}
+      ],
+      "action_economy": "每回合：主要行动 + 附赠交互 + 1次反应；支持元素地表联动与高地优势",
+      "check_rules": [
+        "默认 d100 + 属性×5 + 技能 + 天赋(+10) vs DC（35–90）",
+        "支持【优势（掷两骰取高）】与【劣势（掷两骰取低）】",
+        "失败可消耗【幸运】1:1 补足差值，或选择【孤注一掷（Push Roll）】重掷（二次失败后果加倍）",
+        "高属性/专长在剧情中自动触发【被动技能低语】（极乐迪斯科式洞察提示）"
+      ],
+      "adjudicator_directive": "【规则内核：无界融合 CRPG】采用四级成功度（大成功/成功/失败/大失败）。当玩家有地形、装备或队友配合时给予优势，不利局面给予劣势；遭遇战中积极标注环境地表（水/油/火/毒/电/血）并结算元素联动；若玩家某项属性≥4，在 world_reactions 中附带一条简短的「被动技能内心低语」线索。",
+      "writer_directive": "【CRPG 叙事感】若裁定给出了被动技能线索，可自然穿插一句简短的直觉/专业判断；遭遇战中写清敌人的架势、环境要素（掩体、高低差、油面/水洼）和下回合威胁。"
+    },
+    {
+      "id": "dnd5e",
+      "name": "D&D 5e / 博德之门 3",
+      "short": "D&D 5e",
+      "badge": "d20 · CC-BY-4.0 SRD",
+      "inspired_by": ["D&D 5e SRD 5.1/5.2", "博德之门 3 (BG3)"],
+      "dice_core": "d20",
+      "summary": "经典 d20 + 属性调整值 + 熟练加值 vs DC/AC；包含优势/劣势（2d20取高/低）、激励骰重掷、动作/附赠动作/反应经济、14种标准状态与死亡豁免。",
+      "meta_resources": [
+        {"key": "激励", "init": 2, "max": 4, "desc": "消耗 1 点激励重掷任意检定（BG3 灵感点）"}
+      ],
+      "action_economy": "1 动作 (Action) + 1 附赠动作 (Bonus Action) + 1 反应 (Reaction) + 移动力",
+      "check_rules": [
+        "检定：1d20 + 属性调整值 + 熟练加值(+2~+6) vs 难度 DC（10 简单 / 15 中等 / 20 困难 / 25 极难）",
+        "优势 (Advantage)：掷 2d20 取高；劣势 (Disadvantage)：掷 2d20 取低，两者互相抵消",
+        "自然 20 为大成功（暴击），自然 1 为大失败",
+        "生命归零触发死亡豁免（d20≥10成功，满3次稳定，满3次失败阵亡）"
+      ],
+      "adjudicator_directive": "【规则内核：D&D 5e / BG3】严格遵循 5e 动作经济（动作/附赠动作/反应）、优势/劣势与 14 种 SRD 状态（目盲/魅惑/恐慌/倒地/中毒/束缚/震慑等）。检定强调角色职业/技能熟练与队友掩护，对话中积极提供游说/威吓/欺瞒/巧手/洞悉类检定机会。",
+      "writer_directive": "【D&D 5e / BG3 风格】注重小队战术感、状态效果的具象描写（如倒地、束缚、专注被打断）以及队友对主角选择的赞同/反对微表情。"
+    },
+    {
+      "id": "coc7e",
+      "name": "克苏鲁的召唤 7e / BRP",
+      "short": "CoC 7e",
+      "badge": "d100向下 · SAN/幸运",
+      "inspired_by": ["Call of Cthulhu 7e", "Basic Roleplaying ORC SRD"],
+      "dice_core": "coc_d100_under",
+      "summary": "经典百分骰向下检定（≤技能值成功，≤1/2困难，≤1/5极难）；内置奖励骰/惩罚骰、SAN 理智检定与疯狂发作、烧幸运改命与孤注一掷！",
+      "meta_resources": [
+        {"key": "理智SAN", "init": 65, "max": 99, "desc": "直面恐怖或超自然真相时进行 SAN 检定；单次掉≥5触发疯狂发作"},
+        {"key": "幸运", "init": 55, "max": 99, "desc": "1:1 消耗幸运点把失败检定拉回成功（不可用于大失败或SAN）"}
+      ],
+      "action_economy": "调查与潜行优先；战斗致命度极高，支持先手敏捷排序与闪避/反击抉择",
+      "check_rules": [
+        "向下检定：掷 1d100，≤目标值普通成功，≤1/2困难成功，≤1/5极难成功，01大成功，96–100大失败",
+        "奖励骰/惩罚骰：额外掷一颗十位骰，奖励取低十位，惩罚取高十位",
+        "烧幸运 (Spend Luck)：检定失败后可 1:1 扣除幸运点降低骰面至刚好成功",
+        "孤注一掷 (Push Roll)：常规检定失败可申明加码重掷，二次失败将招致严重灾祸",
+        "理智检定 (SAN Check)：单次损失≥5 点触发临时疯狂发作（恐慌/幻觉/失忆/暴走）"
+      ],
+      "adjudicator_directive": "【规则内核：CoC 7e 调查员跑团】强调线索推理、调查技能与脆弱感。遇到诡异、血腥或不可名状现象时要求扣除 SAN（通过 resource_delta 或状态标签记录疯狂发作）；战斗极度致命，鼓励侦查、潜行、交涉与利用环境智取。",
+      "writer_directive": "【CoC 调查悬疑风】注重感官异样、线索细节与心理压迫感；若理智下降，自然呈现主角视听错觉或短暂失神。"
+    },
+    {
+      "id": "pf2e",
+      "name": "开拓者 2e (Pathfinder 2e)",
+      "short": "PF2e",
+      "badge": "三动作 ◆◆◆ · ORC SRD",
+      "inspired_by": ["Pathfinder 2e ORC SRD", "开拓者：正义之怒"],
+      "dice_core": "pf2e_d20",
+      "summary": "高度战术化的三动作经济（每回合 3 动作 ◆◆◆ 自由组合，多次攻击惩罚 -5/-10）、±10 四级成功度与英雄点（重掷/免死）。",
+      "meta_resources": [
+        {"key": "英雄点", "init": 1, "max": 3, "desc": "花 1 点重掷检定；濒死时消耗全部英雄点直接免死稳定"}
+      ],
+      "action_economy": "每回合 3 动作（◆◆◆）+ 1 反应（↺）；同一回合第2次攻击 -5，第3次攻击 -10（MAP）",
+      "check_rules": [
+        "四级成功度：≥DC+10 大成功，≥DC 成功，<DC 失败，≤DC-10 大失败",
+        "自然 20 使最终成功度升一级，自然 1 使最终成功度降一级",
+        "三动作经济：移动◆、攻击◆、举盾◆、威吓◆、施法◆◆、蓄力重击◆◆◆ 自由搭配",
+        "英雄点 (Hero Points)：随时花 1 点重掷，或耗尽全部英雄点在濒死时稳住生命"
+      ],
+      "adjudicator_directive": "【规则内核：Pathfinder 2e】严格执行 ±10 四级成功度与三动作战术节奏（移动/夹击/威吓降防/举盾/施法）。鼓励玩家通过夹击、威吓（战栗状态）、绊摔创造战术优势而非无脑连砍。",
+      "writer_directive": "【开拓者战术史诗风】战斗描写突出连招节拍（如先威吓动摇敌心、再侧翼夹击破防），体现高水平战术博弈。"
+    },
+    {
+      "id": "dos2",
+      "name": "神界：原罪 2 战术模式",
+      "short": "神界原罪2",
+      "badge": "双甲 · 元素地表联动",
+      "inspired_by": ["Divinity: Original Sin 2", "拉瑞安战术引擎"],
+      "dice_core": "d100_roll_over",
+      "summary": "物理护甲/魔法护甲双条机制（破甲后才能施加硬控）、4 AP 行动点、高地增伤与极致的元素地表连锁反应（水电感电、油火爆炸、毒火引爆）。",
+      "meta_resources": [
+        {"key": "AP行动点", "init": 4, "max": 6, "desc": "每回合恢复 4 AP，移动/普攻/技能/元素瓶各消耗 1–3 AP"},
+        {"key": "源力点", "init": 1, "max": 3, "desc": "施放强力源力绝技或祝福地表"}
+      ],
+      "action_economy": "每回合 4 AP（可留存至多 2 AP 到下回合）；先破对应护甲再控场",
+      "check_rules": [
+        "双护甲规则：物理控制（击倒/致残）须先清空物理护甲；法术控制（眩晕/冰冻/魅惑）须先清空魔法护甲",
+        "元素地表联动：水+电=感电眩晕，油/毒+火=剧烈爆炸，水+冰=冰面滑倒，火+水=蒸汽云",
+        "高地优势：占据高处发动远程攻击获得显著射程与伤害加成"
+      ],
+      "adjudicator_directive": "【规则内核：神界：原罪2】遭遇战中必须追踪敌人护甲状态与战场元素地表（水/油/火/毒/电/血），积极奖励玩家制造元素连携（如引爆油桶、潮湿感电、占据高地）与环境互动。",
+      "writer_directive": "【神界原罪2 风格】突出战场元素的视觉冲击（油面爆燃、电弧顺着积水窜动、高地俯射）与狡黠的战术破局快感。"
+    },
+    {
+      "id": "pbta",
+      "name": "启示录世界 (PbtA / 地下城世界)",
+      "short": "PbtA 2d6",
+      "badge": "2d6三段式 · 失败涨XP",
+      "inspired_by": ["Apocalypse World", "Dungeon World", "Monster of the Week"],
+      "dice_core": "pbta_2d6",
+      "summary": "经典 2d6 + 修正三段式判定：10+ 完全成功、7–9 带着代价/艰难抉择的成功、6- 失败但立刻标记经验（Mark XP）并由 GM 发动硬动作推进剧情！",
+      "meta_resources": [
+        {"key": "压力", "init": 0, "max": 9, "desc": "暗夜刀锋/PbtA 通用：可花费压力发动「⏪ 闪回」提前布局"}
+      ],
+      "action_economy": "纯叙事触发「动作 (Moves)」；7–9 必给二选一代价，6- 绝不原地卡死而是强推局势",
+      "check_rules": [
+        "掷 2d6 + 属性修正：10+ 完全成功；7–9 成功但伴随代价/弱化/两难选择；6- 失败但立刻 +25 XP",
+        "失败从不意味着「什么都没发生」，GM 必须发动硬动作改变局势（暴露、掉装备、新威胁登场）",
+        "支持【⏪ 闪回 (Flashback)】：承受压力声明事前准备，化险为夷"
+      ],
+      "adjudicator_directive": "【规则内核：PbtA 启示录世界】严格执行三段式结果：10+ 干脆利落成功；7-9 必须给出「成功但付出代价/两难抉择」；6- 绝不原地卡壳，必须触发剧烈局势变化（硬动作）并让玩家获得经验成长。",
+      "writer_directive": "【PbtA 电影叙事风】节奏极快、冲突密布；7-9 时把代价和两难写得扣人心弦，6- 时让局面瞬间升级。"
+    },
+    {
+      "id": "fate",
+      "name": "命运 (FATE Core)",
+      "short": "FATE 4dF",
+      "badge": "4dF命运骰 · 强迫/援引",
+      "inspired_by": ["FATE Core (CC-BY)", "FATE Accelerated"],
+      "dice_core": "fate_4df",
+      "summary": "4 颗命运骰（[-, 空, +]×4，结果 -4~+4）+ 属性值；核心亮点是「命运点经济」：主动接受角色弱点/麻烦（Compel 强迫）赚命运点，关键时刻烧命运点援引特质逆天改命！",
+      "meta_resources": [
+        {"key": "命运点", "init": 3, "max": 9, "desc": "花 1 点援引特质/重掷；点击「🎭 主动强迫」领麻烦立刻 +1 命运点"}
+      ],
+      "action_economy": "四大行动：克服 (Overcome) / 制造优势 (Create Advantage) / 攻击 / 防御",
+      "check_rules": [
+        "掷 4dF（-4 到 +4）+ 属性值 vs 阶梯难度（普通 +2 / 良好 +3 / 极佳 +4 / 卓越 +5）",
+        "超过难度 ≥3 为【华丽成功 (Succeed with Style)】，额外获得免费优势",
+        "主动强迫 (Compel)：主动接受一个戏剧性麻烦或弱点发作，立刻赚取 +1 命运点"
+      ],
+      "adjudicator_directive": "【规则内核：FATE Core】强调「特质 (Aspects)」与戏剧张力。鼓励玩家用「制造优势」铺垫场景特质再一击必杀；若玩家发动「主动强迫」，必须立刻安排一个精彩麻烦同时给予丰厚戏剧回报。",
+      "writer_directive": "【FATE 戏剧大片风】突出角色特质与环境要素的巧妙利用，华丽成功时写出极具电影感的帅气瞬间。"
+    },
+    {
+      "id": "wod",
+      "name": "黑暗世界 / V5 骰池",
+      "short": "WoD d10池",
+      "badge": "Nd10骰池 · 失控骰",
+      "inspired_by": ["Vampire: The Masquerade 5e", "World of Darkness", "Storyteller"],
+      "dice_core": "wod_pool",
+      "summary": "抓一把 d10 掷骰池（≥6 计 1 成功，双 10 计 4 成功）；其中混入红色【失控/心魔骰】——失控骰出 10 触发「狂乱大成功」，失败且失控骰出 1 触发「兽性大失败」！",
+      "meta_resources": [
+        {"key": "失控值", "init": 1, "max": 5, "desc": "决定骰池中混入几颗红色失控/心魔/饥渴骰（越高越危险！）"},
+        {"key": "意志力", "init": 5, "max": 10, "desc": "消耗意志力强行稳住心神或重掷普通骰"}
+      ],
+      "action_economy": "高风险超自然/人性博弈；每次动用超凡力量都可能推高失控/饥渴值",
+      "check_rules": [
+        "掷 (属性 + 技能) 颗 d10，每颗 ≥6 计 1 成功，每对 10 额外 +2 成功，总成功数 ≥ 难度(2–5) 即成",
+        "其中 N 颗替换为【失控骰】：若失控骰参与双 10 → 【狂乱大成功】（成功但伴随失控/越界副作用）",
+        "若检定失败且失控骰出 1 → 【兽性大失败】（心魔/兽性/赛博疯癫瞬间压过理智）"
+      ],
+      "adjudicator_directive": "【规则内核：黑暗世界 V5 骰池】突出力量与失控的代价！若出现「狂乱大成功」，玩家达成目标但手法过于残暴/越界并留下隐患；若出现「兽性大失败」，必须描写内心暗面/心魔/冲动失控导致的剧烈后果。",
+      "writer_directive": "【黑暗世界冷峻哥特风】强调压抑感、欲望与理智的拉扯、以及失控瞬间的震撼反差。"
+    },
+    {
+      "id": "cyberpunk",
+      "name": "赛博朋克 RED / 爆骰系统",
+      "short": "爆骰 1d10",
+      "badge": "1d10爆骰 · 人性值",
+      "inspired_by": ["Cyberpunk RED (Interlock)", "Shadowrun"],
+      "dice_core": "interlock_d10",
+      "summary": "高烈度 1d10 爆骰系统：骰出 10 立刻【爆骰】再加掷 1d10（可连爆！），骰出 1 则【反爆】减去 1d10！内置人性值（防止义体/异化失控）与高风险枪战/黑客对抗。",
+      "meta_resources": [
+        {"key": "人性值", "init": 60, "max": 100, "desc": "过度改造、冷血杀戮或接触禁忌科技会扣除人性值，过低触发异化失控"},
+        {"key": "幸运", "init": 6, "max": 10, "desc": "行动前/后消耗幸运直接叠加点数"}
+      ],
+      "action_economy": "快节奏致命交火与信息战；强调掩体、护甲穿透与先攻压制",
+      "check_rules": [
+        "掷 1d10 + 属性×2 + 技能 vs 难度 DV（13 普通 / 15 职业 / 17 困难 / 21 英雄）",
+        "爆骰 (Critical Explosion)：自然 10 立刻再加掷 1d10 累加；自然 1 立刻减掷 1d10 扣分！",
+        "高风险高回报，一次连爆就能逆转绝境"
+      ],
+      "adjudicator_directive": "【规则内核：赛博朋克 RED 爆骰】节奏凌厉致命，注重掩体、装备性能、情报交易与人性代价。自然 10 爆骰必须给极度爽快的压制战果，自然 1 反爆必须给惨烈失误（卡壳/暴露/反噬）。",
+      "writer_directive": "【赛博/废土硬派凌厉风】短句凌厉，突出枪火/机械/神经反射的瞬间爆发力与街头生存的残酷感。"
+    }
+  ],
+  "elemental_combos": [
+    {"id": "oil_fire", "pair": "油面 + 火焰", "result": "剧烈爆燃", "effect": "立刻引发范围爆炸，将油面转为熊熊火海，附加【燃烧】持续伤害"},
+    {"id": "poison_fire", "pair": "毒雾/毒液 + 火焰", "result": "毒气引爆", "effect": "整片毒区瞬间殉爆，高额火焰伤害并清空毒雾"},
+    {"id": "water_lightning", "pair": "水洼/潮湿 + 电流", "result": "感电眩晕", "effect": "水域导电，对区域内目标附加【感电】；无魔甲/豁免失败则【眩晕】1轮"},
+    {"id": "water_ice", "pair": "水洼/潮湿 + 寒冰", "result": "结冰滑倒", "effect": "形成滑溜冰面，移动时需通过敏捷检定否则【倒地】；潮湿目标易被【冰冻】"},
+    {"id": "fire_water", "pair": "火焰 + 水流", "result": "蒸汽云障", "effect": "熄灭火焰并升起浓密蒸汽云，遮蔽视线（【目盲】/掩护潜行），可被电流进一步充能为带电云"},
+    {"id": "blood_lightning", "pair": "血泊 + 电流/寒冰", "result": "带电血泊 / 血冰", "effect": "血泊同样导电或结冰，适合在近战惨烈战场制造二次控场"}
+  ],
+  "conditions_zh": [
+    {"id": "blinded", "name": "目盲 (Blinded)", "effect": "依赖视觉的检定自动失败；攻击陷入劣势，敌人对你攻击获得优势。"},
+    {"id": "charmed", "name": "魅惑 (Charmed)", "effect": "无法攻击施魅者；施魅者对你的社交检定获得优势。"},
+    {"id": "frightened", "name": "恐慌 (Frightened)", "effect": "恐惧源在视野内时，属性检定与攻击陷入劣势，且无法主动靠近恐惧源。"},
+    {"id": "grappled", "name": "受擒 (Grappled)", "effect": "移动速度降为 0，需消耗动作通过力量/敏捷对抗挣脱。"},
+    {"id": "paralyzed", "name": "麻痹 (Paralyzed)", "effect": "失能无法行动，力量/敏捷豁免自动失败；近身攻击对你必为暴击。"},
+    {"id": "poisoned", "name": "中毒 (Poisoned)", "effect": "攻击检定与属性检定陷入劣势，部分剧毒附带每回合持续掉血。"},
+    {"id": "prone", "name": "倒地 (Prone)", "effect": "只能爬行，攻击陷入劣势；近战敌人打你占优势，远程打你受劣势。"},
+    {"id": "restrained", "name": "束缚 (Restrained)", "effect": "移速归零，攻击与敏捷豁免陷入劣势，敌人打你获得优势。"},
+    {"id": "stunned", "name": "震慑/眩晕 (Stunned)", "effect": "失能无法移动或正常发言，敌人对你攻击获得优势。"},
+    {"id": "invisible", "name": "隐形 (Invisible)", "effect": "极难被察觉；你的攻击获得优势，敌人打你陷入劣势。"},
+    {"id": "exhaustion", "name": "力竭 (Exhaustion)", "effect": "按层级累计惩罚，全检定减值、移速减半，直至扎营长休恢复。"},
+    {"id": "bout_of_madness", "name": "疯狂发作 (Bout of Madness)", "effect": "CoC 专属：单次损失≥5 SAN 触发，产生短暂幻觉、恐慌、强迫症或失忆。"}
+  ]
+}

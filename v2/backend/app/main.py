@@ -1,0 +1,287 @@
+"""Wuji 2.0 FastAPI Entrypoint — Core Session & Streaming Turn API + Modular Domain Routers."""
+from __future__ import annotations
+
+import uuid
+from contextlib import asynccontextmanager
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+
+from app.config import settings
+from app.db import dumps, get_conn, init_db, utcnow_iso
+from app.engine.session_zero import generate_anchor_cards
+from app.engine.turn_loop import _load_session_bundle, run_turn_stream
+from app.llm import PROVIDERS, get_api_key, llm_client
+from app.research_loader import load_research_works, load_worlds
+from app.routers.campaign_router import router as campaign_router
+from app.routers.tabletop_router import router as tabletop_router
+from app.routers.workshop_router import router as workshop_router
+from app.routers.world_router import router as world_router
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    yield
+    await llm_client.close()
+
+
+app = FastAPI(title="无界 RPG 2.0 引擎", version="2.0.0-alpha", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+app.include_router(world_router)
+app.include_router(tabletop_router)
+app.include_router(workshop_router)
+app.include_router(campaign_router)
+
+
+class SessionZeroReq(BaseModel):
+    world_id: str = "wuxia"
+    world_name: str = ""
+    preset_id: str = ""
+    protagonist_name: str = ""
+    tone: str = ""
+    selected_tags: list[str] = Field(default_factory=list)
+    narrative_structure: dict[str, str] = Field(default_factory=dict)
+    world_builder: dict[str, str] = Field(default_factory=dict)
+    identity_map: dict[str, str] = Field(default_factory=dict)
+    opening_mode: str = ""
+    custom_brief: str = ""
+    entry_mode: str = "native"  # native | trans | game
+    pace: str = "medium"
+    provider: str | None = None
+    model: str | None = None
+
+
+class CreateSessionReq(BaseModel):
+    world_id: str
+    world_name: str
+    custom_brief: str = ""
+    entry_mode: str = "native"
+    pace: str = "medium"
+    narrative_style: str = "webnovel"
+    narrative_structure: dict[str, str] = Field(default_factory=dict)
+    world_builder: dict[str, str] = Field(default_factory=dict)
+    identity_map: dict[str, str] = Field(default_factory=dict)
+    selected_tags: list[str] = Field(default_factory=list)
+    custom_attrs: dict[str, int] = Field(default_factory=dict)
+    solo_mode: bool = False
+    ruleset_id: str = "wuji_hybrid"
+    alignment: str = "中立善良"
+    flaw: str = ""
+    card: dict[str, Any]
+
+
+class TurnStreamReq(BaseModel):
+    input: str = Field(..., min_length=1, max_length=2000)
+    mode: str = "action"  # action | intent
+    style: str | None = None
+    temperature: float | None = None
+    enable_checks: bool = True
+    pacing_speed: str = "fast"
+    provider: str | None = None
+    model: str | None = None
+
+
+
+
+@app.get("/api/v2/health")
+def health() -> dict[str, Any]:
+    return {
+        "ok": True,
+        "version": "2.0.0-alpha",
+        "worlds": len(load_worlds()),
+        "research_works": len(load_research_works()),
+        "providers": [
+            {"id": p.id, "label": p.label, "default_model": p.default_model, "configured": (not p.requires_key) or bool(get_api_key(p.id))}
+            for p in PROVIDERS.values()
+        ],
+    }
+
+
+@app.get("/api/v2/worlds")
+def list_worlds() -> list[dict[str, Any]]:
+    return [
+        {
+            "id": w["id"],
+            "name": w["name"],
+            "family": w["family"],
+            "color": w["color"],
+            "skill_label": w["skill_label"],
+            "card": w["card"],
+            "presets": w["presets"],
+        }
+        for w in load_worlds()
+    ]
+
+
+@app.get("/api/v2/ontology")
+def get_ontology() -> dict[str, Any]:
+    """Exposes the full 17-dimension, 688-tag research ontology for Session Zero customization."""
+    from app.config import REPO_ROOT
+    import json
+    ont_path = REPO_ROOT / "research" / "tag_ontology.json"
+    if not ont_path.exists():
+        return {"categories": []}
+    return json.loads(ont_path.read_text(encoding="utf-8"))
+
+
+@app.post("/api/v2/session-zero")
+async def session_zero(req: SessionZeroReq) -> dict[str, Any]:
+    return await generate_anchor_cards(
+        world_id=req.world_id,
+        world_name=req.world_name,
+        preset_id=req.preset_id,
+        protagonist_name=req.protagonist_name,
+        tone=req.tone,
+        selected_tags=req.selected_tags,
+        narrative_structure=req.narrative_structure,
+        world_builder=req.world_builder,
+        identity_map=req.identity_map,
+        opening_mode=req.opening_mode,
+        custom_brief=req.custom_brief,
+        entry_mode=req.entry_mode,
+        pace=req.pace,
+        provider=req.provider,
+        model=req.model,
+    )
+
+
+@app.get("/api/v2/sessions")
+def list_sessions() -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, title, world_id, world_name, pace, narrative_style, turn_no, updated_at FROM sessions ORDER BY updated_at DESC LIMIT 20"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+@app.post("/api/v2/sessions")
+def create_session(req: CreateSessionReq) -> dict[str, Any]:
+    sid = uuid.uuid4().hex[:16]
+    card = req.card or {}
+    now = utcnow_iso()
+    currency_name = str(card.get("currency_name") or "货币")
+    currency_amt = max(0, int(card.get("currency_amount") or 15))
+    skill = card.get("skill")
+    skills = [skill] if isinstance(skill, dict) and skill.get("name") else []
+    talent = str(card.get("talent") or "").strip()
+
+    start_loc = str(card.get("location") or f"{req.world_name}·起点")
+    base_attrs = req.custom_attrs if req.custom_attrs else {"体魄": 3, "灵巧": 3, "心智": 3, "社交": 3}
+    state = {
+        "name": str(card.get("protagonist_name") or "无名客"),
+        "identity": str(card.get("identity") or "初入此界的旅人"),
+        "location": start_loc,
+        "attrs": base_attrs,
+        "profile": {
+            "alignment": req.alignment or "中立善良",
+            "high_concept": str(card.get("identity") or ""),
+            "flaw": req.flaw or "",
+            "ideal": "",
+            "bond": "",
+            "backstory": "",
+        },
+        "resources": {"生命": 20, "精力": 10, currency_name: currency_amt},
+        "resource_caps": {"生命": 20, "精力": 10},
+        "inventory": card.get("starting_items") or [],
+        "skills": skills,
+        "talents": [talent] if talent else [],
+        "status_tags": [],
+        "map_nodes": [
+            {"id": "loc_1", "name": start_loc, "desc": "你的起点所在", "danger": "警戒", "visited": True, "connected_to": [f"{req.world_name}·集市/补给点", f"{req.world_name}·外围危险区"]},
+            {"id": "loc_2", "name": f"{req.world_name}·集市/补给点", "desc": "打听消息与交易的去处", "danger": "安全", "visited": False, "connected_to": [start_loc]},
+            {"id": "loc_3", "name": f"{req.world_name}·外围危险区", "desc": "高风险高回报的探索区域", "danger": "危险", "visited": False, "connected_to": [start_loc]},
+        ],
+        "quests": [
+            {"id": "q_main_0", "title": str(card.get("title") or "站稳脚跟"), "kind": "主线", "status": "active", "next_step": str(card.get("opening_hook") or "")[:60]},
+        ],
+        "last_check": None,
+    }
+    intent = {
+        "world_id": req.world_id,
+        "world_name": req.world_name,
+        "custom_brief": req.custom_brief,
+        "entry_mode": req.entry_mode,
+        "narrative_structure": {k: v for k, v in (req.narrative_structure or {}).items() if v},
+        "world_builder": {k: v for k, v in (req.world_builder or {}).items() if v},
+        "identity_map": {k: v for k, v in (req.identity_map or {}).items() if v},
+        "selected_tags": req.selected_tags or [],
+        "pins": [],
+        "lorebook": [],
+        "opening_hook": str(card.get("opening_hook") or ""),
+        "world_premise": str(card.get("world_premise") or ""),
+        "clear_goal": str(card.get("clear_goal") or ""),
+        "hidden_endings": card.get("hidden_endings") or [],
+        "research_basis": str(card.get("research_basis") or ""),
+        "ruleset_id": req.ruleset_id or "wuji_hybrid",
+        "mechanics": {
+            "solo_mode": bool(req.solo_mode),
+            "clue_board": True,
+            "travel_encounters": True,
+            "post_combat_loot": True,
+            "auto_chapter_interval": 10,
+            "world_sim_interval": 5,
+        },
+    }
+    clocks = [{"name": "眼前局势推进", "size": 6, "filled": 0}]
+    title = f"{req.world_name} · {state['name']}"
+
+    npc_raw = card.get("npc") if isinstance(card.get("npc"), dict) else None
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO sessions (id, title, world_id, world_name, pace, narrative_style, turn_no, intent_json, state_json, clocks_json, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+            """,
+            (sid, title, req.world_id, req.world_name, req.pace, req.narrative_style, dumps(intent), dumps(state), dumps(clocks), now, now),
+        )
+        if npc_raw and npc_raw.get("name"):
+            conn.execute(
+                """
+                INSERT INTO npcs (id, session_id, name, role, speaking_style, micro_status, attitude, lock_level, knows_json, memoir, updated_turn)
+                VALUES (?, ?, ?, ?, ?, ?, 0, 'profile', '[]', '', 0)
+                """,
+                (
+                    "npc_0", sid, str(npc_raw["name"])[:30], str(npc_raw.get("role") or "")[:30],
+                    str(npc_raw.get("speaking_style") or "")[:40], str(npc_raw.get("micro_status") or "在场")[:20],
+                ),
+            )
+    return _load_session_bundle(sid) or {}
+
+
+@app.get("/api/v2/sessions/{session_id}")
+def get_session(session_id: str) -> dict[str, Any]:
+    bundle = _load_session_bundle(session_id)
+    if not bundle:
+        raise HTTPException(404, "会话不存在")
+    return bundle
+
+
+@app.post("/api/v2/sessions/{session_id}/turn/stream")
+async def turn_stream(session_id: str, req: TurnStreamReq) -> StreamingResponse:
+    return StreamingResponse(
+        run_turn_stream(
+            session_id=session_id,
+            player_input=req.input,
+            mode=req.mode,
+            style=req.style,
+            temperature=req.temperature,
+            enable_checks=req.enable_checks,
+            pacing_speed=req.pacing_speed,
+            provider=req.provider,
+            model=req.model,
+        ),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+

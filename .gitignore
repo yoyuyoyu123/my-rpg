@@ -3,5 +3,13 @@ playwright-report/
 test-results/
 .playwright-artifacts/
 .pytest_*/
+.pytest_cache/
 __pycache__/
 *.py[cod]
+.venv/
+.env
+*.env.local
+*.db
+*.db-wal
+*.db-shm
+v2/frontend/dist/

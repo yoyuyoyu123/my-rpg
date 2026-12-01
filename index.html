@@ -870,6 +870,28 @@ body::before{
   .sb.nar{padding:12px 11px;}
   .game-dock button{font-size:8px;}
 }
+
+/* ── WEBNOVEL GM UX UPGRADE: MODE TOGGLE, INLINE EDIT, DELTA PILL, 4 THEMES ── */
+.mode-toggle{flex-shrink:0;background:rgba(200,169,110,.1);border:1px solid rgba(200,169,110,.32);color:var(--g);border-radius:6px;padding:4px 9px;font-size:11px;cursor:pointer;font-family:inherit;transition:all .15s;white-space:nowrap}
+.mode-toggle:hover{background:rgba(200,169,110,.2)}
+.mode-toggle.intent{background:rgba(154,120,214,.22);border-color:rgba(178,144,240,.65);color:#e4d3ff}
+.nar-foot{display:flex;justify-content:flex-end;margin-top:8px}
+.nar-edit-btn{background:transparent;border:1px solid rgba(200,169,110,.2);color:var(--dm);border-radius:5px;padding:2px 8px;font-size:10px;cursor:pointer;font-family:inherit;opacity:.7;transition:all .15s}
+.nar-edit-btn:hover{opacity:1;color:var(--g);border-color:rgba(200,169,110,.55)}
+.nar-editor{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.nar-editor textarea{width:100%;min-height:130px;background:rgba(0,0,0,.35);color:var(--t);border:1px solid rgba(200,169,110,.45);border-radius:6px;padding:10px;font-family:inherit;font-size:13px;line-height:1.7;resize:vertical}
+.nar-editor-bar{display:flex;justify-content:flex-end;gap:8px;align-items:center}
+.nar-editor-hint{font-size:10px;color:var(--dm);margin-right:auto}
+.turn-delta-pill{margin:6px auto 10px;padding:5px 12px;border-radius:999px;background:rgba(200,169,110,.09);border:1px solid rgba(200,169,110,.28);color:var(--g);font-size:11px;display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:95%}
+body[data-theme="bamboo"]{--bg:#0d1613;--bg2:#13201c;--g:#8fd1b5;--t:#e3efe8;--dm:#8aa69b}
+body[data-theme="sakura"]{--bg:#1a1217;--bg2:#251a21;--g:#e6a8bf;--t:#f5e9ee;--dm:#ad919c}
+body[data-theme="parchment"]{--bg:#f4efe4;--bg2:#ebe3d2;--g:#8a5d22;--t:#2a231c;--dm:#6e6152}
+body[data-theme="parchment"] .sb.nar{background:#fbf8f1;border-color:rgba(138,93,34,.22);color:#2a231c}
+body[data-theme="parchment"] .sb.ply{background:#e7decb;color:#2a231c}
+body[data-theme="parchment"] .ob{background:#f5efe2;border-color:rgba(138,93,34,.32);color:#2a231c}
+body[data-theme="parchment"] .charhud,body[data-theme="parchment"] .spnl{background:#efe8d9;color:#2a231c}
+body[data-theme="parchment"] .inpa,body[data-theme="parchment"] .game-dock{background:#ebe3d2;border-color:rgba(138,93,34,.22)}
+body[data-theme="parchment"] #pinp{color:#2a231c}
 </style>
 </head>
 <body>
@@ -921,6 +943,10 @@ body::before{
     <div style="text-align:center;padding:16px 0 20px">
       <div class="screen-title">自由生成世界观</div>
       <div class="screen-sub">▸ 点选你想要的元素，AI帮你生成专属世界</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:640px;margin:14px auto 0;text-align:left">
+        <input class="gen-custom" type="text" id="custom-world-name" placeholder="世界名称（可选，如：云锚港）">
+        <input class="gen-custom" type="text" id="custom-protag-name" placeholder="主角姓名（可选，如：沈昼）">
+      </div>
     </div>
 
     <div class="gen-section tag-db-section">
@@ -1268,8 +1294,8 @@ body::before{
         <div class="pcard-examples">适合：武侠日常 · 异世界生活 · 末日经营</div>
       </div>
     </div>
-    <div class="pref-box">
-      <div class="pref-title">本局口味约束 <span>不选=先抽一套相容配置再补空位；玩家选择始终优先</span></div>
+    <details class="pref-box" id="pref-box-details">
+      <summary class="pref-title" style="cursor:pointer;list-style:none">▸ 本局口味约束（可选 · 点击展开） <span>不选=按世界基调自动协调补全</span></summary>
       <div class="pref-row"><span class="pref-lbl">基调</span><div class="gen-chips">
         <div class="chip on" data-group="pref-tone" data-val="">🎲 随机</div>
         <div class="chip" data-group="pref-tone" data-val="欢乐搞笑">😆 欢乐搞笑</div>
@@ -1405,14 +1431,14 @@ body::before{
         <div id="adv-pref-options"></div>
       </details>
       <div class="pref-row"><span class="pref-lbl">身份映射</span><div style="flex:1;min-width:0">
-        <textarea class="gen-custom" id="pref-canon" rows="4" placeholder="每行写一个明确映射，例如：\n现实姓名 = 秦澈\n游戏ID = 火法永远是神\n游戏角色名 = 塞勒斯\n尚未确定的字段不要填写"></textarea>
+        <textarea class="gen-custom" id="pref-canon" rows="4" placeholder="每行写一个明确映射，例如：&#10;现实姓名 = 秦澈&#10;游戏ID = 火法永远是神&#10;游戏角色名 = 塞勒斯&#10;尚未确定的字段不要填写"></textarea>
         <div style="font-size:9px;color:var(--dm);margin-top:5px;line-height:1.6">专门区分现实姓名、网名、账号ID、角色名与穿越后身份；未确定的项目可以不写。</div>
       </div></div>
       <div class="pref-row"><span class="pref-lbl">自由备注</span><div style="flex:1;min-width:0">
         <textarea class="gen-custom" id="pref-extra" rows="4" placeholder="写下预设没有覆盖的开局或世界要求。比如：从毕业当天开始；主角与妹妹共同穿越；不要系统面板；参考某部作品的生活质感但不使用原作人物；不预设恋爱对象……"></textarea>
         <div style="font-size:9px;color:var(--dm);margin-top:5px;line-height:1.6">自由备注优先于随机标签；留空则不追加要求。</div>
       </div></div>
-    </div>
+    </details>
     <button class="wnext" id="wnext-p" onclick="launchGame()" disabled>开始冒险 ▶</button>
     <span class="wback" onclick="goStep(2)">◀ 返回</span>
   </div>
@@ -1451,8 +1477,8 @@ body::before{
       <div class="prow">
         <select id="bemod" class="fld"><option value="">— 先检测后端 —</option></select>
       </div>
-      <div class="backend-config">
-        <div class="backend-config-title">▸ 在网页中配置后端 Key</div>
+      <details class="backend-config" id="be-config-details">
+        <summary class="backend-config-title" style="cursor:pointer;list-style:none">▸ 在网页中配置后端 Key（点击展开／收起）</summary>
         <div class="backend-config-note">只提交给本机后端并写入 backend/.env；已配置的 Key 只显示脱敏状态。留空表示保留原值，不会传到模型服务。</div>
         <div class="prow"><input type="password" id="cfg-deepseek" class="fld" placeholder="DeepSeek Key（留空保持不变）" autocomplete="off"></div>
         <div class="prow"><input type="password" id="cfg-zhipu" class="fld" placeholder="智谱 Key（留空保持不变）" autocomplete="off"></div>
@@ -1471,8 +1497,7 @@ body::before{
           <button class="btn sm" onclick="loadBackendConfig()">读取状态</button>
           <button class="btn sm" onclick="saveBackendConfig()">保存到后端</button>
         </div>
-        <div id="be-config-status" class="backend-config-status"></div>
-      </div>
+        <div id="be-config-status" class="backend-config-status"></div></details>
       <div class="prow">
         <button class="btn sm" onclick="probeBackend()">重新检测</button>
         <button class="btn connect-btn" onclick="doConnect('be')">连接并选择世界</button>
@@ -1583,7 +1608,7 @@ body::before{
     <div class="deco"></div>
     <div class="inpa">
       <div class="iw">
-        <span class="ipr">›</span>
+        <button id="input-mode-btn" type="button" class="mode-toggle" onclick="toggleInputMode()" title="切换：角色照实行动 / 导演意念微调剧情">⌨️ 行动</button>
         <textarea id="pinp" placeholder="你想做什么？（Enter发送，Shift+Enter换行）"></textarea>
       </div>
     </div>
@@ -1619,7 +1644,7 @@ body::before{
     <div class="ss" data-panel="skills">
       <div class="st panel-title-row" id="skill-panel-title"><span>▸ 技能</span><button class="pin-add" onclick="openSkillEditor()">+ 添加</button></div>
       <div class="skill-dashboard">
-        <div class="active-core-card"><span class="archive-eyebrow" id="active-core-label">当前运转</span><strong id="active-core-name">— 无 —</strong><small id="active-core-meta">点击技能可选择当前心法／专精</small></div>
+        <div class="active-core-card"><span class="archive-eyebrow" id="active-core-label">当前运转</span><strong id="active-core-name">— 无 —</strong><small id="active-core-meta">点击技能可设为主修／专精</small></div>
         <div class="memory-meter" onclick="editSkillCapacity()" title="点击调整技能容量"><div><span id="skill-memory-label">技能记忆</span><b id="skill-memory-count">0 / 20</b></div><span><i id="skill-memory-fill" style="width:0%"></i></span></div>
       </div>
       <div class="skill-grid" id="skill-grid"><span class="skill-empty">— 空 —</span></div>
@@ -1637,6 +1662,8 @@ body::before{
       <div class="setting-divider">阅读显示</div>
       <div class="set-row">正文字号 <input type="range" id="set-font" min="14" max="21" step="1" oninput="setReadingSize(this.value)"><span id="set-font-v"></span></div>
       <div class="set-row">正文行距 <input type="range" id="set-leading" min="1.55" max="2.2" step="0.05" oninput="setReadingLeading(this.value)"><span id="set-leading-v"></span></div>
+      <div class="set-row">叙事节奏 <select id="set-narstyle" onchange="SETTINGS.narrativeStyle=this.value;saveSettings()"><option value="webnovel">网文爽感（推荐）</option><option value="theater">剧场对白流</option><option value="realistic">写实白描</option></select></div>
+      <div class="set-row">护眼配色 <select id="set-theme" onchange="setReadingTheme(this.value)"><option value="darkgold">暗金（默认）</option><option value="bamboo">青竹</option><option value="sakura">淡樱</option><option value="parchment">浅黄纸本</option></select></div>
       <label class="set-chk"><input type="checkbox" id="set-stream" onchange="SETTINGS.stream=this.checked;saveSettings()"> 流式输出（逐字显示）</label>
       <div class="set-row">流式显示速度 <input type="range" id="set-stream-cps" min="40" max="240" step="10" oninput="setStreamSpeed(this.value)"><span id="set-stream-cps-v"></span></div>
       <div class="setting-divider">Agent 深度思考 · DeepSeek</div>
@@ -1673,7 +1700,7 @@ body::before{
         </select>
       </div>
       <div class="set-hint">按实际生成量计费，调高不会多花钱；调低了撞上限会白烧掉整段回复。</div>
-      <div class="setting-divider">后台运行与问题诊断 · v26</div>
+      <div class="setting-divider">后台运行与问题诊断 · v25</div>
       <button class="qb" onclick="openAgentMonitor()"><span class="ic">◉</span>打开后台监视器 <span id="agent-monitor-badge"></span></button>
       <label class="set-chk"><input type="checkbox" id="set-debug" onchange="setDebugMode(this.checked)"> 调试追踪（复现问题前开启）</label>
       <div class="debug-card" id="debug-card">
@@ -1692,7 +1719,7 @@ body::before{
     <div class="ss" data-panel="settings">
       <div class="st">▸ 指令</div>
       <button class="qb" onclick="qcmd('/status')"><span class="ic">◈</span>查看详细状态</button>
-      <button class="qb" onclick="qcmd('/world')"><span class="ic">◎</span>查看地图</button>
+      <button class="qb" onclick="if(confirm('「查看地图」会调用一次 AI 描述当前区域局势，确定发送吗？')){closeGamePanel();qcmd('/world');}"><span class="ic">◎</span>查看地图</button>
       <button class="qb" onclick="undoTurn()"><span class="ic">↩</span>撤销上一步</button>
       <button class="qb" onclick="qcmd('/restart')"><span class="ic">⟳</span>重建角色</button>
       <button class="qb red" onclick="resetGame()"><span class="ic">✕</span>完全重置</button>
@@ -2421,6 +2448,7 @@ function renderWorldCards(){
       d.onclick=(function(id){return function(){selWorld(id);};})(w.id);grid.appendChild(d);
     });
   });
+  var customHd=document.createElement('div');customHd.className='fam-head';customHd.textContent='自定义世界';grid.appendChild(customHd);
   appendWorldUtilityCard(grid,'custom');
 }
 renderWorldCards();
@@ -2467,6 +2495,7 @@ function goStep(n) {
   document.getElementById('wscreen').classList.toggle('hidden', n !== 2);
   document.getElementById('genscreen').classList.toggle('hidden', true);
   document.getElementById('pscreen').classList.toggle('hidden', n !== 3);
+  if (n === 2) { var st=document.getElementById('stxt'); if(st&&MODEL) st.textContent='已连接 · '+MODEL.split('/').pop(); }
   if (n === 3) {
     var w = WORLDS[WORLD];
     var summary = document.getElementById('sel-summary');
@@ -2501,6 +2530,7 @@ async function probeBackend(){
     var ready=BACKEND_PROVIDERS.filter(function(p){return p.configured;});
     sel.innerHTML='';
     if(!ready.length){
+      var _bcd=document.getElementById('be-config-details');if(_bcd)_bcd.open=true;
       st.innerHTML='后端在线，但<b style="color:var(--r)">还没配置任何 API Key</b>。<br>请在下方“在网页中配置后端 Key”里保存，或手动编辑 backend/.env。';
       st.style.color='var(--dm)';
       sel.innerHTML='<option value="">— 服务端未配置密钥 —</option>';
@@ -2513,6 +2543,7 @@ async function probeBackend(){
       sel.appendChild(o);
     });
     st.innerHTML='后端在线 ✓ 已配置 <b style="color:var(--g)">'+ready.length+'</b> 个后端，密钥保存在服务端。';
+    var _bcd2=document.getElementById('be-config-details');if(_bcd2)_bcd2.open=false;
     return true;
   }catch(e){
     st.innerHTML='未检测到后端。<br>请双击项目根目录的 <code style="color:var(--g)">启动无界.vbs</code>，启动器会在后台启动服务并打开正确页面。';
@@ -2719,7 +2750,7 @@ function renderSkills(skills) {
   var titleEl=document.querySelector('#skill-panel-title>span');if(titleEl)titleEl.textContent='▸ '+label;
   var al=document.getElementById('active-core-label'),an=document.getElementById('active-core-name'),am=document.getElementById('active-core-meta');
   if(al)al.textContent=labels.active;var active=GAME_STATE.revealed?GAME_STATE.skills.find(function(s){return s.id===GAME_STATE.loadout.activeCoreId;}):null;
-  if(an)an.textContent=!GAME_STATE.revealed?'— 未揭示 —':(active?active.name:'— 无 —');if(am)am.textContent=!GAME_STATE.revealed?'建立角色卡后显示并可操作':(active?(active.realm+' · 熟练 '+active.proficiency+'%'):'点击技能可选择当前心法／专精');
+  if(an)an.textContent=!GAME_STATE.revealed?'— 未揭示 —':(active?active.name:'— 无 —');if(am)am.textContent=!GAME_STATE.revealed?'建立角色卡后显示并可操作':(active?(active.realm+' · 熟练 '+active.proficiency+'%'):'点击技能可设为主修／专精');
   var ml=document.getElementById('skill-memory-label'),mc=document.getElementById('skill-memory-count'),mf=document.getElementById('skill-memory-fill');
   if(ml)ml.textContent=labels.memory;if(mc)mc.textContent=(GAME_STATE.revealed?GAME_STATE.skills.length:'—')+' / '+GAME_STATE.skillCapacity;if(mf)mf.style.width=GAME_STATE.revealed?Math.min(100,GAME_STATE.skills.length/GAME_STATE.skillCapacity*100)+'%':'0%';
   var c=document.getElementById('skill-grid');if(!c)return;
@@ -3023,7 +3054,7 @@ function parseActionOptions(text){
   return {main:lines.slice(0,cut).join('\n').trim(),opts:unique,hasFree:hasFree,found:true};
 }
 
-function renderNar(text,hidx) {
+function renderNar(text,hidx,opts) { var _replay=!!(opts&&opts.replay);
   var structured=parseStructuredWriterOutput(text);
   text=structured?structured.narrative:String(text);
   text=String(text).replace(/【大纲】[\s\S]*?【\/大纲】/g,'').replace(/【STATE】[\s\S]*?【\/STATE】/g,'').replace(/【SHEET_INIT】[\s\S]*?【\/SHEET_INIT】/g,'').replace(/【命名表】[\s\S]*?【\/命名表】/g,'').replace(/【裁定】[\s\S]*?【\/裁定】/g,'').replace(/【大纲】[\s\S]*$/,'').replace(/【STATE】[\s\S]*$/,'').replace(/【SHEET_INIT】[\s\S]*$/,'').replace(/【命名表】[\s\S]*$/,'').replace(/【裁定】[\s\S]*$/,'').trim();
@@ -3039,6 +3070,7 @@ function renderNar(text,hidx) {
     return '<span class="check '+(fail?'ck-fail':'ck-ok')+'">🎲 '+inner.trim()+'</span>';
   });
   safe=safe.replace(/【章[:：]([^】\n]{1,24})】/g,function(_m,tt){return '<div class="chap">— '+tt+' —</div>';});
+  safe=safe.replace(/\*\*([^*\n]{1,120})\*\*/g,'<strong>$1</strong>').replace(/(^|\n)&gt;\s?([^\n]+)/g,'$1<span class="nar-quote" style="display:block;border-left:2px solid var(--g);padding:2px 0 2px 10px;margin:4px 0;opacity:.92">$2</span>');
   body.innerHTML=safe.replace(/\n/g,'<br>');
   wrapper.appendChild(body);
   if(parsedOptions.found){
@@ -3056,8 +3088,9 @@ function renderNar(text,hidx) {
       wrapper.appendChild(ob);
     }
   }
+  if(typeof hidx==='number'){var foot=document.createElement('div');foot.className='nar-foot';var eb=document.createElement('button');eb.type='button';eb.className='nar-edit-btn';eb.textContent='📝 修订这段';eb.onclick=function(){openInlineNarEdit(wrapper,hidx);};foot.appendChild(eb);wrapper.appendChild(foot);}
   document.getElementById('slog').appendChild(wrapper);
-  scrollB(); updateStatus(text);
+  if(!_replay){ if(HIST.length<=2){ wrapper.scrollIntoView({block:'start',behavior:'auto'}); } else { scrollB(); } updateStatus(text); }
 }
 
 function getDesc(){var d=document.getElementById('sdsp');return(d&&d.textContent&&d.textContent!=='— 游戏开始后显示 —')?d.textContent.replace(/\n/g,' ').substring(0,55)+'…':'第'+Math.ceil(HIST.length/2)+'回合';}
@@ -3070,10 +3103,12 @@ function snapshot(){
   var now=new Date(), t=(now.getMonth()+1)+'/'+now.getDate()+' '+now.getHours()+':'+String(now.getMinutes()).padStart(2,'0');
   // 存档必须是拍下来的照片，不是继续指向运行时对象的窗口。
   // 否则保存后再改背包/NPC/历史，旧存档也会跟着变。
-  return JSON.parse(JSON.stringify({schema_version:SAVE_SCHEMA_VERSION,history:HIST,tokens:TOKENS,desc:getDesc(),time:t,world:WORLD,pace:PACE,quests:QUESTS,inv:INVENTORY,skills:SKILLS,pins:PINS,playerCanon:PLAYER_CANON,wclock:WORLD_CLOCK,ethresh:EVENT_THRESHOLD,lorebook:LOREBOOK,turns:TURNS,lastMemTurn:_lastMemTurn,outline:OUTLINE,storyRuntime:STORY_RUNTIME,gstate:GAME_STATE,stateActive:STATE_ACTIVE,turnBackups:TURN_BACKUPS,sheetArmed:SHEET_INIT_ARMED,premise:PREMISE_STATE,opening:OPENING_TEXT,openingPick:OPENING_PICK,dna:STORY_DNA,effectiveSetup:EFFECTIVE_SETUP,tone:STORY_TONE,toneDesc:TONE_DESC,toneTrans:TONE_TRANS,names:NAMES,chatpath:CHATPATH,preset:WORLD_PRESET,prefs:PREFS,customWorld:WORLDS['__custom__']||null,loreSid:LORE.sid||'',lorePending:LORE_PENDING}));
+  return JSON.parse(JSON.stringify({schema_version:SAVE_SCHEMA_VERSION,history:HIST,tokens:TOKENS,desc:getDesc(),time:t,world:WORLD,worldName:(WORLDS[WORLD]&&WORLDS[WORLD].name)||'',pace:PACE,quests:QUESTS,inv:INVENTORY,skills:SKILLS,pins:PINS,playerCanon:PLAYER_CANON,wclock:WORLD_CLOCK,ethresh:EVENT_THRESHOLD,lorebook:LOREBOOK,turns:TURNS,lastMemTurn:_lastMemTurn,outline:OUTLINE,storyRuntime:STORY_RUNTIME,gstate:GAME_STATE,stateActive:STATE_ACTIVE,turnBackups:TURN_BACKUPS,sheetArmed:SHEET_INIT_ARMED,premise:PREMISE_STATE,opening:OPENING_TEXT,openingPick:OPENING_PICK,dna:STORY_DNA,effectiveSetup:EFFECTIVE_SETUP,tone:STORY_TONE,toneDesc:TONE_DESC,toneTrans:TONE_TRANS,names:NAMES,chatpath:CHATPATH,preset:WORLD_PRESET,prefs:PREFS,customWorld:WORLDS['__custom__']||null,loreSid:LORE.sid||'',lorePending:LORE_PENDING}));
 }
+var SESSION_EPOCH=0;
 function applySnapshot(sv,opts){
   if(!sv||!sv.history)return;
+  SESSION_EPOCH++;
   HIST=sv.history; TOKENS=sv.tokens||0;
   QUESTS=sv.quests||{main:[],side:[]}; INVENTORY=sv.inv||[]; SKILLS=sv.skills||[]; PINS=sv.pins||[];
   WORLD_CLOCK=sv.wclock||0; EVENT_THRESHOLD=sv.ethresh||8; LOREBOOK=sv.lorebook||[]; TURNS=sv.turns||0; _lastMemTurn=sv.lastMemTurn||Math.max(0,TURNS-10); OUTLINE=sv.outline||''; STORY_RUNTIME=sv.storyRuntime&&typeof sv.storyRuntime==='object'?sv.storyRuntime:{}; STORY_AGENT={busy:false,lastError:'',lastAttemptTurn:-1}; STATE_ACTIVE=true; TURN_BACKUPS=Array.isArray(sv.turnBackups)?sv.turnBackups.slice(-30):[]; SHEET_INIT_ARMED=!!sv.sheetArmed; OPENING_TEXT=sv.opening||''; OPENING_PICK=sv.openingPick||''; STORY_DNA=sv.dna||''; EFFECTIVE_SETUP=sv.effectiveSetup&&typeof sv.effectiveSetup==='object'?sv.effectiveSetup:{}; STORY_TONE=sv.tone||EFFECTIVE_SETUP.tone||''; TONE_DESC=sv.toneDesc||''; TONE_TRANS=sv.toneTrans||EFFECTIVE_SETUP.informationMode||''; NAMES=sv.names||''; CHATPATH=sv.chatpath||'/v1/chat/completions'; WORLD_PRESET=sv.preset||''; if(sv.prefs)PREFS=sv.prefs;
@@ -3106,7 +3141,7 @@ function applySnapshot(sv,opts){
 function rebuildLog(){
   document.getElementById('slog').innerHTML='';
   HIST.forEach(function(m,idx){
-    if(m.role==='assistant') renderNar(m.content,idx);
+    if(m.role==='assistant') renderNar(m.content,idx,{replay:true});
     else if(m.role==='user'&&m.content!=='开始游戏') addBlk('ply',m.content,idx);
   });
   scrollB();
@@ -3346,7 +3381,14 @@ function renderAgentMonitor(){
   if(summary)summary.innerHTML='<span class="agent-stat">显示<b>'+runs.length+'/'+allRuns.length+'</b></span><span class="agent-stat">运行<b>'+active+'</b></span><span class="agent-stat">错误<b>'+failed+'</b></span><span class="agent-stat">含推理<b>'+thought+'</b></span><span class="agent-stat">当前回合<b>'+TURNS+'</b></span><span class="agent-stat">检索<b>事实'+(mc.facts||0)+' / 事件'+(mc.events||0)+' / 承诺'+(mc.commitments||0)+'</b></span><div class="agent-monitor-tools"><button onclick="exportAgentMonitor()">导出</button><button onclick="clearAgentMonitor()">清空</button></div>';
   if(!list||!detail)return;
   if(!runs.length){list.innerHTML='<div class="agent-empty">开始游戏后，这里会实时显示规划、裁定、写作、状态和记忆环节。</div>';detail.innerHTML='<div class="agent-empty">选择左侧环节查看完整输入、深度思考、输出与耗时。</div>';return;}
-  list.innerHTML=runs.slice().reverse().map(function(r){return '<button class="agent-run '+escAttr(r.status)+(r.id===AGENT_MONITOR.selected?' active':'')+'" onclick="selectAgentRun(\''+escAttr(r.id)+'\')"><span class="agent-run-dot"></span><span><div class="agent-run-name">'+esc(AGENT_LABELS[r.agent]||r.agent)+' · '+esc(r.title)+'</div><div class="agent-run-sub">回合 '+(r.turnId||0)+' · '+esc(r.model||'程序环节')+' · '+(r.thinking?'深度思考':'标准')+'</div></span><span class="agent-run-time">'+monitorDuration(r)+'</span></button>';}).join('');
+  list.innerHTML='';
+  runs.slice().reverse().forEach(function(r){
+    var btn=document.createElement('button');
+    btn.className='agent-run '+String(r.status||'').replace(/[^a-z0-9_-]/gi,'')+(r.id===AGENT_MONITOR.selected?' active':'');
+    btn.onclick=function(){selectAgentRun(r.id);};
+    btn.innerHTML='<span class="agent-run-dot"></span><span><div class="agent-run-name">'+esc(AGENT_LABELS[r.agent]||r.agent)+' · '+esc(r.title)+'</div><div class="agent-run-sub">回合 '+esc(String(r.turnId||0))+' · '+esc(r.model||'程序环节')+' · '+(r.thinking?'深度思考':'标准')+'</div></span><span class="agent-run-time">'+esc(monitorDuration(r))+'</span>';
+    list.appendChild(btn);
+  });
   var r=runs.filter(function(item){return item.id===AGENT_MONITOR.selected;})[0]||runs[runs.length-1];if(!r)return;
   var stages=(r.stages||[]).map(function(s){return '<span class="agent-stage '+escAttr(s.status)+'" title="'+escAttr(s.detail||'')+'">'+esc(s.name)+' · '+s.atMs+'ms</span>';}).join('');
   function sec(title,text,cls,open){if(!text)return '';return '<details class="agent-section '+(cls||'')+'"'+(open?' open':'')+'><summary>'+esc(title)+' · '+String(text).length+' 字</summary><pre>'+esc(text)+'</pre></details>';}
@@ -3544,7 +3586,7 @@ async function renderStartupSlots(){
     var def=defs[i],sv=metas[def.key];
     var d=document.createElement('div');d.className='svs'+(PENDING_STARTUP_LOAD===def.key?' chosen':'')+(sv?'':' emp');
     if(sv){
-      found++;d.innerHTML='<div class="sn">'+esc(def.name)+'</div><div class="si">'+esc(sv.desc||('第 '+(sv.turns||0)+' 回合'))+'</div><div class="si" style="opacity:.5">'+esc(sv.time||'')+'</div><div class="sb2"><button>选择并继续</button></div>';
+      var _wn=sv.world_name||sv.worldName||(sv.world&&WORLDS[sv.world]&&WORLDS[sv.world].name)||sv.world||''; var _sub=(_wn?_wn+' · ':'')+'第 '+(sv.turns||0)+' 回合'; var _btnTxt=PENDING_STARTUP_LOAD===def.key?'已选中（点此取消）':'选择并继续'; found++;d.innerHTML='<div class="sn">'+esc(def.name)+'</div><div class="si">'+esc(_sub)+(sv.desc?' · '+esc(sv.desc):'')+'</div><div class="si" style="opacity:.5">'+esc(sv.time||'')+'</div><div class="sb2"><button>'+_btnTxt+'</button></div>';
       (function(k){d.querySelector('button').onclick=function(){selectStartupSave(k);};})(def.key);
     }else d.innerHTML='<div class="sn">'+esc(def.name)+' — 空</div>';
     c.appendChild(d);
@@ -3709,7 +3751,7 @@ async function requestCharacterSheet(){
   var btn=document.querySelector('#sheet-gate button'),oldText=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='正在整理已确认设定…';}
   try{
     var schema=STATE_SCHEMAS[WORLD]||STATE_SCHEMAS.__custom__,recent=HIST.slice(-24).map(function(m){return (m.role==='user'?'玩家':'叙事')+': '+String(m.content).replace(/【(?:STATE|大纲|SHEET_INIT)】[\s\S]*?【\/(?:STATE|大纲|SHEET_INIT)】/g,'').substring(0,900);}).join('\n');
-    var prompt='你是文字RPG的角色卡整理器，不写剧情。只依据玩家已经明确确认的背景、身份、身体、训练与实际经历建立角色卡；不因世界类型擅自赠送职业、技能、血统或高数值。未获支持的普通能力取1。\n世界：'+((WORLDS[WORLD]&&WORLDS[WORLD].name)||WORLD)+'\n身份锁定：'+(canonSummary()||'无')+'\n允许且必须完整输出的属性键：'+schema.attrs.join('、')+'；范围0-10。\n允许且必须完整输出的资源键与默认上限：'+Object.keys(schema.res).map(function(k){return k+'='+schema.res[k];}).join('、')+'。资源按当前实际状态填写；没有受伤或消耗就用默认值。\n技能必须是对象，字段为name/category/realm/coefficient(0-5)/proficiency(0-100)/attribute/description；没有确凿技能就返回空数组。天赋同理只保留明确成立的简短名称。\n只输出JSON：{"attrs":{},"res":{},"talents":[],"skills":[],"skillCapacity":20,"activeCoreName":null}\n\n可用历史：\n'+recent;
+    var prompt='你是文字RPG的角色卡整理器，不写剧情。只依据玩家已经明确确认的背景、身份、身体、训练、随身物品、财务状况与实际经历建立角色卡；不得无视玩家在剧情中自述的身份、随身物品与专长（例如游侠、机械师、佩剑、工具包、欠债等），也不得因世界类型擅自赠送未提及的血统或超常数值。普通无特长能力取1-2，剧情明确表现过的专长取3-5。\n世界：'+((WORLDS[WORLD]&&WORLDS[WORLD].name)||WORLD)+'\n身份锁定：'+(canonSummary()||'无')+'\n允许且必须完整输出的属性键：'+schema.attrs.join('、')+'；范围0-10。\n允许且必须完整输出的资源键与默认上限：'+Object.keys(schema.res).map(function(k){return k+'='+schema.res[k];}).join('、')+'。资源必须严格反映当前实际处境（如剧情写明穷困/欠债则货币取较低实际值，受伤或疲惫则相应扣减；未提及消耗时用默认值）。\n随身物品inv必须是对象数组，字段为name/category/quantity/equipped/description；剧情中主角已携带或使用的具体武器、工具、凭证、道具必须录入。\n技能必须是对象，字段为name/category/realm/coefficient(0-5)/proficiency(0-100)/attribute/description；剧情中明确自述或展示过的职业/武艺/技艺必须录入。\n天赋talents为字符串数组，必须结合主角在剧情中已展现的体质、出身或职业经历提炼出1-2条接地气的特色天赋（不要留空），每项必须写明具体效果，格式为“天赋名（触发条件与实际增益）”，例如“旧伤耐性（疼痛或恶劣环境下抗压检定+10）”。\n只输出JSON：{"attrs":{},"res":{},"inv":[],"talents":[],"skills":[],"skillCapacity":20,"activeCoreName":null}\n\n可用历史：\n'+recent;
     var res=await doFetch([{role:'user',content:prompt}],1200,null,null,{agent:'sheet',title:'根据已确认剧情建立角色卡',input:prompt}),data=await res.json();if(data.error)throw new Error('建卡请求失败');
     if(data.usage&&data.usage.total_tokens){TOKENS+=data.usage.total_tokens;document.getElementById('tkc').textContent='TOKENS: '+TOKENS.toLocaleString();}
     var txt=chatContent(data),m=txt.match(/\{[\s\S]*\}/);if(!m)throw new Error('没有获得有效角色卡');var seed=JSON.parse(m[0]);
@@ -3721,11 +3763,11 @@ function showSheetPreview(seed){
   var preview=revealedGameState(seed),attrs=Object.keys(preview.attrs).map(function(k){return '<div class="detail-cell"><span>'+esc(k)+'</span><b>'+preview.attrs[k]+'</b></div>';}).join(''),res=Object.keys(preview.res).map(function(k){return '<div class="detail-cell"><span>'+esc(k)+'</span><b>'+preview.res[k]+'</b></div>';}).join('');
   var skills=preview.skills.length?preview.skills.map(function(s){return esc(s.name)+'（'+esc(s.category)+' · '+s.proficiency+'%）';}).join('、'):'无';
   PENDING_SHEET_SEED=seed;openArchiveModal('确认角色卡','<div class="archive-summary">这是独立建卡结果，确认前不会写入游戏。没有依据的内容可以确认后在侧栏修改。</div><div class="detail-grid">'+attrs+res+'</div><div class="archive-desc"><b>天赋：</b>'+esc((preview.talents||[]).join('、')||'无')+'<br><b>技能：</b>'+skills+'</div>');
-  modalAction('确认并建立',commitSheetPreview,'blue full');modalAction('取消',function(){PENDING_SHEET_SEED=null;closeModal();});
+  modalAction('确认并建立',commitSheetPreview,'blue full');
 }
 function commitSheetPreview(){
   if(!PENDING_SHEET_SEED)return;var seed=PENDING_SHEET_SEED,old=GAME_STATE,n=revealedGameState(seed);
-  n.inv=normalizeInventory(old.inv);n.skills=normalizeSkills(n.skills.concat(old.skills||[]));n.loc=old.loc||'';n.npcs=old.npcs||{};n.ledger=Array.isArray(old.ledger)?old.ledger:[];n.lastCheck=old.lastCheck||null;n.skillCapacity=clampNum(seed.skillCapacity,1,100,20);
+  n.inv=normalizeInventory((old.inv||[]).concat(Array.isArray(seed.inv)?seed.inv:[]));n.skills=normalizeSkills(n.skills.concat(old.skills||[]));n.loc=old.loc||'';n.npcs=old.npcs||{};n.ledger=Array.isArray(old.ledger)?old.ledger:[];n.lastCheck=old.lastCheck||null;n.skillCapacity=clampNum(seed.skillCapacity,1,100,20);
   if(seed.activeCoreName){var active=n.skills.find(function(s){return s.name===seed.activeCoreName;});if(active)n.loadout.activeCoreId=active.id;}
   GAME_STATE=n;STATE_ACTIVE=true;SHEET_INIT_ARMED=false;PENDING_SHEET_SEED=null;syncStateCollections();addLedger('sheet','角色卡','建立角色卡');renderInventory();renderSkills();renderNpcs();renderCharacterSheet();autoSave();closeModal();addBlk('sys','▸ 角色卡已建立；后续数值、物品与技能由统一状态账本持续保存');
 }
@@ -4116,13 +4158,13 @@ async function maybeCompress(){
   if(SUMMING||HIST.length<40)return;
   var keep=16, cc=HIST.length-keep; if(cc<6)return;
   SUMMING=true; addBlk('sys','▸ 正在压缩历史记忆...');
-  var version=HIST.length;
+  var version=HIST.length, epoch=SESSION_EPOCH;
   var toC=HIST.slice(0,cc), toK=HIST.slice(cc);
   var prompt='以下是文字游戏的较早对话，请生成700字内的【叙事记忆摘要】，用于接续因果而不是充当数值数据库。摘要属于低优先级历史记录，永远不能修改下面的“本局最终有效设定”。若较早剧情与最终设定出现表面冲突，只客观记录玩家已经看见的事件，不得据此把世界类型、基调、穿越前提或玩家备注改写成另一套设定。\n【本局最终有效设定】\n'+(STORY_DNA||'尚未建立')+'\n\n按顺序保留：1)已经确认的身份与处境；2)关键事件时间线及其结果；3)玩家明确接受、拒绝、忽略或尚未决定的事项；4)重要NPC的公开身份、双方实际互动和当前关系；5)当前地点局势、公开信息、未完成承诺与生活目标。普通日常可以简短保留，不得改造成阴谋、伏笔或任务。人物、事件、物品名称相似也不得合并；不确定的内容明确写“未确认”，禁止补全。若历史中出现【大纲】只保留最新一份已经兑现的核心内容，不增加秘密。\n精确属性、资源、物品数量、技能熟练度和装备状态由程序账本维护，摘要不得重新计算或改写；只在某件物品具有剧情意义时提及名称。当前程序账本仅供冲突校验：'+stateSummary()+'。\n【不可改写的主角身份映射】'+(canonSummary()||'尚无')+'。现实姓名、游戏ID、角色名、公开化名与当前身份属于不同命名空间，不得互换；空字段保持未确认。\n\n'+toC.map(function(m){return m.role+': '+m.content;}).join('\n');
   try{
     var res=await doFetch([{role:'user',content:prompt}],900,null,null,{agent:'summary',title:'压缩较早剧情记忆',input:prompt,meta:{fromMessages:toC.length,keptMessages:toK.length}});
     var data=await res.json();
-    if(HIST.length!==version){ return; } // history moved on during the request — never clobber it
+    if(HIST.length!==version||epoch!==SESSION_EPOCH){ return; } // history moved on or session switched — never clobber it
     if(!data.error){HIST=[{role:'system',content:'【较早剧情摘要｜低于本局最终有效设定】\n'+chatContent(data)}].concat(toK);addBlk('sys','▸ 记忆压缩完成');autoSave();}
   }catch(e){}
   finally{ SUMMING=false; }
@@ -4170,7 +4212,7 @@ function renderPins(){
   PINS.forEach(function(pn){
     var d = document.createElement('div');
     d.className='pin-item';
-    d.innerHTML='<span class="pin-cat">'+esc(pn.category)+'</span><span class="pin-txt">'+esc(pn.text)+'</span><button class="pin-x" onclick="removePin(\''+pn.id+'\')">✕</button>';
+    var cat = document.createElement('span'); cat.className='pin-cat'; cat.textContent=pn.category||'设定'; var txt = document.createElement('span'); txt.className='pin-txt'; txt.textContent=pn.text||''; var btn = document.createElement('button'); btn.className='pin-x'; btn.textContent='✕'; btn.onclick=(function(id){return function(){removePin(id);};})(pn.id); d.appendChild(cat); d.appendChild(txt); d.appendChild(btn);
     c.appendChild(d);
   });
 }
@@ -4377,7 +4419,7 @@ async function undoTurn(){
   if(!TURN_BACKUPS.length){ addBlk('sys','▸ 当前进度没有可安全回滚的状态快照'); return false; }
   var ai=-1;
   for(var i=HIST.length-1;i>=0;i--){ if(HIST[i].role==='assistant'){ai=i;break;} }
-  if(ai<1 || HIST[ai-1].role!=='user'){ addBlk('sys','▸ 没有可撤销的回合'); return false; }
+  if(ai<1 || HIST[ai-1].role!=='user'){ addBlk('sys','▸ 没有可撤销的回合'); return false; } if(typeof closeGamePanel==='function')closeGamePanel(); if(typeof SESSION_EPOCH==='number')SESSION_EPOCH++;
   var undone=TURNS;
   LOADING=true;
   try{
@@ -4396,6 +4438,7 @@ async function undoTurn(){
 
 async function startGame(){
   LOADING=true;
+  SESSION_EPOCH++; TOKENS=0; document.getElementById('tkc').textContent='TOKENS: 0';
   HIST=[]; QUESTS={main:[],side:[]}; INVENTORY=[]; SKILLS=[]; PINS=[]; WORLD_CLOCK=0; EVENT_THRESHOLD=8; TURNS=0; OUTLINE=''; STORY_RUNTIME={}; STORY_AGENT={busy:false,lastError:'',lastAttemptTurn:-1}; NAMES='';
   // 新游戏不能继承上一局尚未完成的事实抽取批次。
   LORE_PENDING=[];
@@ -4408,16 +4451,17 @@ async function startGame(){
   renderSlots(); renderQuests(); renderPins(); renderLore(); renderNpcs(); renderCanon(); renderInventory([]); renderSkills([]); renderCharacterSheet(); refreshLoreArchive();
   rollBlueprint();
   addBlk('sys','▸ 进入「'+WORLDS[WORLD].name+'」· '+PACE_CONFIG[PACE].label+'模式');
-  addBlk('sys','▸ 本局开局变体：'+OPENING_PICK+'（不满意可点「完全重置」重抽）');
+  if(SETTINGS.debug){ addBlk('sys','▸ 本局开局变体：'+OPENING_PICK+'（不满意可点「完全重置」重抽）'); }
   var prefNote=[PREFS.tone,PREFS.skeleton,PREFS.opening].filter(Boolean).join('/');
-  addBlk('sys','▸ 本局基调：'+STORY_TONE+(prefNote?' · 口味约束：'+prefNote:'')+' · 后台空位已按「'+((EFFECTIVE_SETUP.randomProfile&&EFFECTIVE_SETUP.randomProfile.label)||'协调配置')+'」相容补全');
-  addBlk('sys','▸ 后端：'+MODEL);
+  if(SETTINGS.debug){ addBlk('sys','▸ 本局基调：'+STORY_TONE+(prefNote?' · 口味约束：'+prefNote:'')+' · 后台空位已按「'+((EFFECTIVE_SETUP.randomProfile&&EFFECTIVE_SETUP.randomProfile.label)||'协调配置')+'」相容补全'); }
+  if(SETTINGS.debug){ addBlk('sys','▸ 后端：'+MODEL); }
   // 事实库要在第一回合之前就位，否则开局确立的设定记不进去
   await loreStart();
-  if(LORE.on)addBlk('sys','▸ 事实库已启用：设定会被程序记录，前后矛盾时自动拦截');
+  if(LORE.on&&SETTINGS.debug)addBlk('sys','▸ 事实库已启用：设定会被程序记录，前后矛盾时自动拦截');
   if(SETTINGS.storyAgents!==false){
-    addBlk('sys','▸ 剧情规划 Agent 正在建立因果与首个场景…');
+    var _pb=addBlk('sys','▸ 正在构思开局场景…');
     await requestStoryPlan('opening');
+    if(_pb&&_pb.parentNode)_pb.remove();
   }
   LOADING=false;
   await send('开始游戏',true);
@@ -4473,6 +4517,7 @@ async function applyStatePatch(p){
   renderSkills();
   renderNpcs();
   renderCharacterSheet();
+  renderTurnDeltaPill(p);
 }
 function extractStatePatches(text){
   var re=/【STATE】([\s\S]*?)【\/STATE】/g,m,out=[];
@@ -4565,7 +4610,7 @@ function directorPassNeeded(input){
   // low-risk daily actions. Reserve the extra model round-trip for actions
   // that genuinely need adjudication or a delicate authorization boundary.
   if(input.length>140)return true;
-  return /(攻击|战斗|偷袭|潜行|躲避|追赶|逃跑|闯入|撬锁|破解|黑客|欺骗|说服|威胁|审讯|赌博|竞赛|比赛|施法|炼制|突破|修炼|训练|治疗|手术|偷窃|抢夺|购买|出售|交易|支付|签订|接受任务|加入|离队|快进|跳过|数日|数月|数年|直到|尝试|冒险|危险)/.test(input);
+  return /(攻击|战斗|偷袭|潜行|潜入|躲避|闪避|格挡|追赶|逃跑|闯入|硬闯|硬抗|强行|强撬|撬开|撬锁|破解|黑客|拆解|修理|欺骗|说服|讨价还价|威胁|审讯|反抗|挣脱|绕过|攀爬|跳跃|赌博|竞赛|比赛|施法|炼制|突破|修炼|训练|治疗|手术|偷窃|抢夺|搜查|投币|花钱|购买|出售|交易|支付|签订|接受任务|加入|离队|快进|跳过|数日|数月|数年|直到|尝试|冒险|危险)/.test(input);
 }
 
 // 玩家这一句是不是「只提问/只观察/没动作」。
@@ -4717,12 +4762,16 @@ async function loreStart(){
 // 读档时确认后端还认得这个会话。存档可能来自另一台机器，或者后端换过数据库。
 async function loreResume(){
   if(!LORE.sid)return;
+  var epoch=SESSION_EPOCH, sid=LORE.sid;
   try{
-    await loreApi('/sessions/'+LORE.sid);
+    await loreApi('/sessions/'+sid);
+    if(epoch!==SESSION_EPOCH||LORE.sid!==sid)return;
     LORE.on=true;
-    debugEvent('lore_session_resumed',{sid:LORE.sid});
+    debugEvent('lore_session_resumed',{sid:sid});
+    refreshLoreArchive();
     await recoverPendingTurnCommit();
   }catch(e){
+    if(epoch!==SESSION_EPOCH||LORE.sid!==sid)return;
     LORE.on=false; LORE.sid='';
     debugEvent('lore_resume_failed',{message:String(e&&e.message||e)});
   }
@@ -4937,16 +4986,17 @@ function loreQueue(turn,narrative,playerInput){
 // 抽取走「后端出题 → 这里跑模型 → 后端阅卷」三步。
 // 这样属性词表和清洗规则只有后端一份，直连模式和后端模式共用同一套。
 async function loreCommit(turn,narrative,playerInput){
-  if(!LORE.on||LORE.busy)return false;
+  if(!LORE.on||LORE.busy)return false; var epoch=SESSION_EPOCH, sid=LORE.sid;
   LORE.busy=true;
   var ok=false;
   try{
-    var q=await loreApi('/sessions/'+LORE.sid+'/extract/prompt',{method:'POST',
+    var q=await loreApi('/sessions/'+sid+'/extract/prompt',{method:'POST',
       body:JSON.stringify({turn:turn,narrative:narrative,player_input:playerInput||''})});
     var res=await doFetch([{role:'user',content:q.prompt}],q.max_tokens,q.temperature,null,{agent:'memory',title:'抽取本回合长期事实',input:q.prompt,meta:{turn:turn,session:LORE.sid}});
     var data=await res.json();
     if(data.error)throw new Error('抽取模型返回错误');
-    var out=await loreApi('/sessions/'+LORE.sid+'/extract/result',{method:'POST',
+    if(epoch!==SESSION_EPOCH||LORE.sid!==sid)return false;
+    var out=await loreApi('/sessions/'+sid+'/extract/result',{method:'POST',
       body:JSON.stringify({turn:turn,raw:chatContent(data)})});
     if(out.conflicts&&out.conflicts.length){
       // 同一实体/属性只保留一条纠错指令；普通模式静默修正，避免事实库
@@ -4970,7 +5020,7 @@ async function loreCommit(turn,narrative,playerInput){
     // 记不住东西不该让玩家的回合失败
     debugEvent('lore_commit_failed',{message:String(e&&e.message||e)});
   }
-  LORE.busy=false;
+  if(epoch===SESSION_EPOCH&&LORE.sid===sid)LORE.busy=false;
   return ok;
 }
 
@@ -4987,7 +5037,7 @@ async function refreshLoreArchive(){
   if(!ents.length){c.innerHTML='<span class="no-quest">— 尚未记录任何设定 —</span>';return;}
 
   c.innerHTML='';
-  ents.forEach(function(e){
+  var _latestPlace='', _latestPlaceTurn=-1; ents.forEach(function(e){ if(e.kind==='place'&&e.name){var pt=e.facts&&e.facts.length?Math.max.apply(null,e.facts.map(function(f){return Number(f.turn)||0;})):0; if(pt>=_latestPlaceTurn){_latestPlaceTurn=pt;_latestPlace=e.name;}}
     var d=document.createElement('div'); d.className='pin-item';
     var cat=document.createElement('span'); cat.className='pin-cat';
     cat.textContent=KIND_LABEL[e.kind]||e.kind;
@@ -5004,6 +5054,7 @@ async function refreshLoreArchive(){
     d.appendChild(cat); d.appendChild(tx); d.appendChild(x);
     c.appendChild(d);
   });
+  if(_latestPlace&&GAME_STATE&&(!GAME_STATE.loc||_latestPlaceTurn>=TURNS)){GAME_STATE.loc=_latestPlace;var _hl=document.getElementById('hud-location');if(_hl)_hl.textContent=_latestPlace;}
 }
 
 async function deleteLoreEntity(eid,name){
@@ -5157,7 +5208,7 @@ function buildTurnContext(recentText){
     story_dna:STORY_DNA||'', opening_text:OPENING_TEXT||'',
     game_state:GAME_STATE, player_canon:PLAYER_CANON||{},
     premise_state:PREMISE_STATE||{}, story_runtime:storyAgentEnabled()?(STORY_RUNTIME||{}):{},
-    prefs:Object.assign({},PREFS||{},{structured_writer:SETTINGS.structuredWriter===true}),
+    prefs:Object.assign({},PREFS||{},{structured_writer:SETTINGS.structuredWriter===true,narrative_style:SETTINGS.narrativeStyle||'webnovel'}),
     outline:OUTLINE||'', names:NAMES||'',
     pins:PINS||[], lorebook:LOREBOOK||[],
     lore_context:LORE.ctx||'', recent_text:recentText||''
@@ -5249,17 +5300,19 @@ async function _runTurn(tx){
         if(!(atn in GAME_STATE.attrs))atn=Object.keys(GAME_STATE.attrs)[0]||'行动';
         var av=Number(GAME_STATE.attrs[atn]); if(!isFinite(av))av=1;
         var sk=skillById(String(ruling.skill||''));
-        var tl=(GAME_STATE.talents||[]).indexOf(String(ruling.talent||''))>=0?String(ruling.talent):'';
+        var wantTl=String(ruling.talent||'').trim();
+        var tl=wantTl?((GAME_STATE.talents||[]).find(function(t){var nm=String(t||'').split(/[（(：:]/)[0].trim();return t===wantTl||nm===wantTl||String(t||'').indexOf(wantTl)>=0;})||''):'';
         var skillBonus=sk?Math.round(Number(sk.coefficient||1)*(1+Number(sk.proficiency||0)/100)):0;
         var activeCore=skillById(GAME_STATE.loadout&&GAME_STATE.loadout.activeCoreId||'');
         var activeBonus=activeCore&&(!sk||activeCore.id!==sk.id)?Math.round(Number(activeCore.coefficient||1)*Number(activeCore.proficiency||0)/100):0;
-        var bonus=skillBonus+activeBonus+(tl?5:0);
+        var talentBonus=tl?10:0;
+        var bonus=skillBonus+activeBonus+talentBonus;
         var dc=Number(ruling.dc)||55;
         dc=Math.max(40,Math.min(85,Math.round(dc)));
         var act=String(ruling.action||atn+'检定').substring(0,16);
         var checked=null;
         try{
-          checked=await resolveProgramCheck({action:act,attr:atn,attr_value:av,skill:sk?sk.name:(tl||''),skill_bonus:bonus,talent_bonus:0,dc:dc});
+          checked=await resolveProgramCheck({action:act,attr:atn,attr_value:av,skill:sk?sk.name:(tl||''),skill_bonus:skillBonus+activeBonus,talent_bonus:talentBonus,dc:dc});
         }catch(_ruleErr){
           // 后端暂时离线时保留旧版本地降级，普通叙事仍可继续；调试记录会标明降级。
           dice=1+Math.floor(Math.random()*100);
@@ -5271,7 +5324,7 @@ async function _runTurn(tx){
         }
         dice=Number(checked.die)||1;
         var total=Number(checked.total)||0,outc=String(checked.outcome||'失败'),resolvedDc=Number(checked.dc)||dc;
-        checkLine='【检定】'+act+'｜d100 '+dice+' + '+atn+av+'×5'+(sk?' + '+sk.name+skillBonus:'')+(activeBonus?' + 运转'+activeBonus:'')+(tl?' + 天赋5':'')+' = '+total+'｜难度'+resolvedDc+'｜'+outc+'【/检定】';
+        checkLine='【检定】'+act+'｜d100 '+dice+' + '+atn+av+'×5'+(sk?' + '+sk.name+skillBonus:'')+(activeBonus?' + 运转'+activeBonus:'')+(tl?' + 天赋「'+tl.split(/[（(：:]/)[0]+'」+'+talentBonus:'')+' = '+total+'｜难度'+resolvedDc+'｜'+outc+'【/检定】';
         pendingCheck={action:act,attr:atn,attrValue:av,skill:sk?sk.name:(tl||''),die:dice,total:total,dc:resolvedDc,outcome:outc,success:!!checked.success};
         rt+='本回合检定已由系统算出，结果：'+outc+'。必须严格按此结果叙事。';
         if(outc.indexOf('失败')>=0 && ruling.fail_cost) rt+='失败的代价必须落实：'+ruling.fail_cost;
@@ -5442,7 +5495,8 @@ async function send(text,isSystem){
     return true;
   }catch(e){
     rollbackTurnTransaction(tx);
-    addBlk('err','本回合未提交：'+String(e&&e.message||e).substring(0,250));
+    if(!isSystem){var _pi=document.getElementById('pinp');if(_pi&&!String(_pi.value||'').trim()){_pi.value=String(text||'').replace(/^【导演意念】/,'');if(typeof _pi.dispatchEvent==='function'&&typeof Event==='function')_pi.dispatchEvent(new Event('input'));}}
+    addBlk('err','本回合未提交（已保留你的输入，可直接重发）：'+String(e&&e.message||e).substring(0,250));
     return false;
   }finally{
     LOADING=false;var input=document.getElementById('pinp');if(input)input.focus();
@@ -5451,7 +5505,7 @@ async function send(text,isSystem){
 
 async function regenTurn(){
   if(LOADING)return false;
-  if(!HIST.length||HIST[HIST.length-1].role!=='assistant'){addBlk('sys','▸ 没有可重写的回复');return false;}
+  if(!HIST.length||HIST[HIST.length-1].role!=='assistant'){addBlk('sys','▸ 没有可重写的回复');return false;} if(typeof closeGamePanel==='function')closeGamePanel(); if(typeof SESSION_EPOCH==='number')SESSION_EPOCH++;
   LOADING=true;
   try{
     // 必须先确认服务端撤回成功，再让本地旧正文消失。
@@ -5459,9 +5513,9 @@ async function regenTurn(){
     if(required&&remote===null)return false;
     HIST.pop();
     if(TURN_BACKUPS.length){var b=TURN_BACKUPS[TURN_BACKUPS.length-1];restoreRuntime(b);TURNS=b.turns+1;WORLD_CLOCK=b.wclock+1;}
-    rebuildLog();addBlk('sys','▸ 正在重写本回合...');
+    rebuildLog(); var _rgBlk=addBlk('sys','▸ 正在重写本回合...');
     var tx=beginTurnTransaction();
-    try{await _runTurn(tx);return true;}
+    try{await _runTurn(tx);if(_rgBlk&&_rgBlk.parentNode)_rgBlk.remove();return true;}
     catch(e){rollbackTurnTransaction(tx);addBlk('err','重写未提交：'+String(e&&e.message||e).substring(0,250));return false;}
   }finally{
     LOADING=false;var input=document.getElementById('pinp');if(input)input.focus();
@@ -5545,12 +5599,13 @@ async function maybeAutoMemory(){
     return n+(m.role==='assistant'?String(m.content||'').replace(/【(?:STATE|SHEET_INIT|大纲|命名表|裁定)】[\s\S]*?(?:【\/(?:STATE|SHEET_INIT|大纲|命名表|裁定)】|$)/g,'').length:0);
   },0);
   if(meaningfulChars<3000)return;
-  _memBusy=true;
+  _memBusy=true; var _memEpoch=SESSION_EPOCH;
   try{
     var recent=recentSlice.map(function(m){return m.role+': '+m.content;}).join('\n').substring(0,9000);
     var p='从以下文字游戏最近剧情中提取1-3条以后必须记住、且在原文中明确成立的叙事事实。优先：NPC实际关系变化、玩家明确接受或拒绝的事项、承诺与恩怨、事件结果、尚未解决的具体目标。不得推断动机、秘密、伏笔或未来；相似人物和事件不得合并；玩家不回应只能记录为“不回应”，不能写成同意或敌对。精确属性、货币、物品数量、技能与装备由程序账本管理，不在这里重算。每行严格为：名称|逗号分隔触发关键词|一句话事实。证据不足则不提取；没有就输出：无\n\n'+recent;
     var res=await doFetch([{role:'user',content:p}],300,null,null,{agent:'memory',title:'提取浏览器世界书记忆',input:p});
     var data=await res.json();
+    if(_memEpoch!==SESSION_EPOCH){_memBusy=false;return;}
     if(!data.error&&data.choices){
       chatContent(data).split('\n').forEach(function(ln){
         var parts=ln.split('|'); if(parts.length<3)return;
@@ -6160,6 +6215,9 @@ function buildMetaPrompt(sel) {
     }
   });
 
+  var _cwn=document.getElementById('custom-world-name'), _cpn=document.getElementById('custom-protag-name');
+  if(_cwn&&_cwn.value.trim())parts.unshift('【世界名称】'+_cwn.value.trim());
+  if(_cpn&&_cpn.value.trim())parts.unshift('【主角姓名】'+_cpn.value.trim());
   var referenceTags=(sel.research_core_tags||[]).concat(sel.research_inspiration_tags||[]);
   var workRefs=researchWorkReferences(referenceTags,5);
   if(workRefs.length){
@@ -6224,7 +6282,7 @@ async function generateWorld() {
     preview.textContent = generated.substring(0, 800) + (generated.length > 800 ? '\n\n[...省略，完整提示词已保存]' : '');
     preview.classList.add('on');
     document.getElementById('gen-confirm').style.display = 'flex';
-    document.getElementById('gen-status').textContent = '▸ 世界观生成完成！预览如上，点击使用或重新生成。';
+    document.getElementById('gen-status').textContent = '▸ 世界观生成完成！预览如下，点击使用或重新生成。'; preview.scrollIntoView({behavior:'smooth',block:'nearest'});
     document.getElementById('gen-status').style.color = 'var(--g)';
   } catch(e) {
     document.getElementById('gen-status').textContent = '▸ 生成失败：' + e.message;
@@ -6240,7 +6298,7 @@ function confirmGenWorld() {
   // Store as custom world
   WORLD = '__custom__';
   WORLDS['__custom__'] = {
-    name: '自定义世界',
+    name: (document.getElementById('custom-world-name')&&document.getElementById('custom-world-name').value.trim())||'自定义世界',
     color: '#c8a96e',
     skillLabel: '技能',
     daily: ['探索周边', '与NPC交谈', '查看状态', '整理背包', '休息恢复', '调查线索'],
@@ -6248,13 +6306,57 @@ function confirmGenWorld() {
     lockedTags: (typeof SELECTED_TAGS!=='undefined'?SELECTED_TAGS.filter(function(t){return TAG_SELECTION_SOURCE[t]!=='suggested';}):[]),
     inspirationTags: (typeof SELECTED_TAGS!=='undefined'?SELECTED_TAGS.filter(function(t){return TAG_SELECTION_SOURCE[t]==='suggested';}):[])
   };
+  var _cpn2=document.getElementById('custom-protag-name'), _pc2=document.getElementById('pref-canon');
+  if(_cpn2&&_cpn2.value.trim()&&_pc2&&!_pc2.value.trim())_pc2.value='当前身份 = '+_cpn2.value.trim();
   document.getElementById('genscreen').classList.add('hidden');
   goStep(3);
 }
 
+var INPUT_MODE='action';
+function toggleInputMode(){
+  INPUT_MODE=(INPUT_MODE==='action')?'intent':'action';
+  var b=document.getElementById('input-mode-btn'), p=document.getElementById('pinp');
+  if(b){b.classList.toggle('intent',INPUT_MODE==='intent');b.textContent=INPUT_MODE==='intent'?'🔮 意念':'⌨️ 行动';}
+  if(p){p.placeholder=INPUT_MODE==='intent'?'导演意念：微调剧情走向、埋入奇遇或纠偏（发完自动切回行动）':'你想做什么？（Enter发送，Shift+Enter换行）';p.focus();}
+}
+function setReadingTheme(theme){
+  SETTINGS.theme=theme||'darkgold';
+  document.body.setAttribute('data-theme',SETTINGS.theme);
+  saveSettings();
+}
+function openInlineNarEdit(wrapper,hidx){
+  if(LOADING||!HIST[hidx]||wrapper.querySelector('.nar-editor'))return;
+  var ed=document.createElement('div');ed.className='nar-editor';
+  var ta=document.createElement('textarea');ta.value=String(HIST[hidx].content||'');
+  var bar=document.createElement('div');bar.className='nar-editor-bar';
+  var hint=document.createElement('span');hint.className='nar-editor-hint';hint.textContent='免费微调本段正文（不消耗额度）';
+  var cancel=document.createElement('button');cancel.type='button';cancel.className='btn sm';cancel.textContent='取消';cancel.onclick=function(){ed.remove();};
+  var save=document.createElement('button');save.type='button';save.className='btn sm';save.textContent='保存修订';
+  save.onclick=function(){HIST[hidx].content=ta.value;rebuildLog();autoSave();};
+  bar.appendChild(hint);bar.appendChild(cancel);bar.appendChild(save);
+  ed.appendChild(ta);ed.appendChild(bar);wrapper.appendChild(ed);ta.focus();
+}
+function renderTurnDeltaPill(p){
+  if(!p||typeof p!=='object')return;
+  var bits=[];
+  if(p.loc)bits.push('📍 '+p.loc);
+  if(Array.isArray(p.inv_upsert))p.inv_upsert.forEach(function(it){if(it&&it.name)bits.push('🎒 +'+it.name+(it.quantity&&it.quantity>1?'×'+it.quantity:''));});
+  if(Array.isArray(p.inv_delta))p.inv_delta.forEach(function(d){if(d&&(d.name||d.id)&&d.delta)bits.push('🎒 '+(d.name||d.id)+(Number(d.delta)>0?' +':' ')+d.delta);});
+  if(p.res_delta&&typeof p.res_delta==='object')Object.keys(p.res_delta).forEach(function(k){var v=Number(p.res_delta[k]);if(v)bits.push('◈ '+k+(v>0?' +':' ')+v);});
+  if(Array.isArray(p.skill_upsert))p.skill_upsert.forEach(function(sk){if(sk&&sk.name)bits.push('✦ 习得 '+sk.name);});
+  if(Array.isArray(p.skill_progress))p.skill_progress.forEach(function(sp){if(sp&&(sp.name||sp.id))bits.push('✦ 精进 '+(sp.name||sp.id)+(sp.realm?'（'+sp.realm+'）':''));});
+  if(Array.isArray(p.talent_add))p.talent_add.forEach(function(t){if(t)bits.push('★ 天赋 '+String(t).split(/[（(]/)[0]);});
+  if(p.npc_set&&typeof p.npc_set==='object')Object.keys(p.npc_set).forEach(function(n){bits.push('👤 '+n);});
+  if(!bits.length)return;
+  var sl=document.getElementById('slog');if(!sl)return;
+  var wrap=document.createElement('div');wrap.style.textAlign='center';
+  var pill=document.createElement('div');pill.className='turn-delta-pill';pill.textContent='— 本回合出入 · '+bits.slice(0,6).join(' · ')+' —';
+  wrap.appendChild(pill);sl.appendChild(wrap);
+}
 document.getElementById('pinp').addEventListener('keydown',function(e){
-  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();var t=this.value.trim();if(t){this.value='';this.style.height='44px';send(t,false);}}
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();var t=this.value.trim();if(t){this.value='';this.style.height='44px';var payload=(INPUT_MODE==='intent')?('【导演意念】'+t):t;if(INPUT_MODE==='intent')toggleInputMode();send(payload,false);}}
 });
+setTimeout(function(){try{if(SETTINGS&&SETTINGS.theme)document.body.setAttribute('data-theme',SETTINGS.theme);var ns=document.getElementById('set-narstyle');if(ns)ns.value=(SETTINGS&&SETTINGS.narrativeStyle)||'webnovel';var th=document.getElementById('set-theme');if(th)th.value=(SETTINGS&&SETTINGS.theme)||'darkgold';}catch(e){}},120);
 document.getElementById('pinp').addEventListener('input',function(){
   this.style.height='44px';this.style.height=Math.min(this.scrollHeight,110)+'px';
 });

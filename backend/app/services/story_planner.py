@@ -185,6 +185,29 @@ def _clean_list(value: Any, limit: int, chars: int = 180) -> list[str]:
     return out
 
 
+_THREAD_STATUS_MAP = {
+    "dormant": "dormant", "inactive": "dormant", "pending": "dormant", "upcoming": "dormant", "休眠": "dormant",
+    "active": "active", "ongoing": "active", "open": "active", "in_progress": "active", "进行中": "active", "活跃": "active",
+    "paused": "paused", "hold": "paused", "suspended": "paused", "暂停": "paused",
+    "resolved": "resolved", "done": "resolved", "completed": "resolved", "closed": "resolved", "已解决": "resolved", "完成": "resolved",
+    "abandoned": "abandoned", "dropped": "abandoned", "cancelled": "abandoned", "canceled": "abandoned", "放弃": "abandoned",
+}
+_BEAT_STATUS_MAP = {
+    "dormant": "dormant", "locked": "dormant", "upcoming": "dormant", "休眠": "dormant",
+    "available": "available", "pending": "available", "ready": "available", "open": "available", "可用": "available", "待触发": "available",
+    "active": "active", "ongoing": "active", "in_progress": "active", "current": "active", "进行中": "active",
+    "resolved": "resolved", "done": "resolved", "completed": "resolved", "已完成": "resolved", "已解决": "resolved",
+    "abandoned": "abandoned", "skipped": "abandoned", "dropped": "abandoned", "cancelled": "abandoned", "放弃": "abandoned",
+}
+
+
+def _normalize_enum(value: Any, mapping: dict[str, str], default: str) -> str:
+    raw = str(value or "").strip().lower()
+    if raw in mapping:
+        return mapping[raw]
+    return default
+
+
 def parse_story_runtime(
     raw: str,
     previous: dict[str, Any],
@@ -204,7 +227,11 @@ def parse_story_runtime(
     warnings: list[str] = []
     old_revision = int((previous or {}).get("revision") or 0)
     data["version"] = 1
-    data["revision"] = max(old_revision + 1, int(data.get("revision") or 1))
+    try:
+        parsed_rev = int(data.get("revision") or 1)
+    except (TypeError, ValueError):
+        parsed_rev = 1
+    data["revision"] = max(old_revision + 1, parsed_rev)
     data["last_planned_turn"] = turn
     data["plan_reason"] = reason
     data["premise"] = str(data.get("premise") or "").strip()[:500]
@@ -224,6 +251,7 @@ def parse_story_runtime(
             warnings.append("重复剧情线 id 已改名")
         ids.add(tid)
         item["id"] = tid
+        item["status"] = _normalize_enum(item.get("status"), _THREAD_STATUS_MAP, "active")
         for key in ("title", "kind", "public_goal", "private_cause", "why_now", "player_connection"):
             item[key] = str(item.get(key) or "").strip()[:320]
         item["established_clues"] = _clean_list(item.get("established_clues"), 8)
@@ -237,6 +265,7 @@ def parse_story_runtime(
                 continue
             beat = dict(raw_beat)
             beat["id"] = str(beat.get("id") or f"{tid}-beat-{j + 1}").strip()[:64]
+            beat["status"] = _normalize_enum(beat.get("status"), _BEAT_STATUS_MAP, "dormant")
             for key in ("label", "purpose", "activation_condition"):
                 beat[key] = str(beat.get(key) or "").strip()[:240]
             beat["prerequisites"] = _clean_list(beat.get("prerequisites"), 5, 100)

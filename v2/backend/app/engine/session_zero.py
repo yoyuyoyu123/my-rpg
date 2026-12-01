@@ -1,0 +1,182 @@
+"""Layer 1: Session Zero — generates 3 concrete, research-backed opening anchor cards.
+
+Solves "I don't know who I am, where I am, or what is happening" on Turn 1.
+"""
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from app.llm import llm_client
+from app.research_loader import get_world, sample_research_inspirations
+
+
+def _extract_json(raw: str) -> Any:
+    text = str(raw or "").strip()
+    fenced = re.search(r"```(?:json)?\s*([\s\S]*?)```", text, re.I)
+    if fenced:
+        text = fenced.group(1).strip()
+    dec = json.JSONDecoder()
+    for m in re.finditer(r"[\[{]", text):
+        try:
+            obj, _ = dec.raw_decode(text[m.start():])
+            return obj
+        except json.JSONDecodeError:
+            continue
+    return None
+
+
+def _fallback_cards(world_name: str, entry_mode: str, custom_brief: str) -> list[dict[str, Any]]:
+    is_game = entry_mode == "game"
+    is_trans = entry_mode in ("trans", "game")
+    hook = (
+        f"游戏停服倒计时归零的瞬间，你带着残存的系统提示坠入「{world_name}」的边境据点，眼前正有一桩迫在眉睫的麻烦。"
+        if is_game
+        else (
+            f"一场突如其来的跨界异象把你抛入「{world_name}」，尚未站稳脚跟，眼前的局势已容不得你发呆。"
+            if is_trans
+            else f"在「{world_name}」的一处热闹落脚点，一桩与你切身利益相关的变故正摆在眼前。"
+        )
+    )
+    return [
+        {
+            "id": "card_1",
+            "title": "欠债破局者",
+            "protagonist_name": "沈昼",
+            "identity": custom_brief[:40] if custom_brief else f"{world_name}的落魄行家",
+            "location": f"{world_name}·外城渡口",
+            "opening_hook": hook,
+            "starting_items": [
+                {"id": "item_1", "name": "顺手旧工具", "category": "装备", "quantity": 1, "equipped": True, "description": "陪你混迹多年的趁手家伙"},
+                {"id": "item_2", "name": "泛黄凭证", "category": "凭证", "quantity": 1, "equipped": False, "description": "证明身份或债务期限的关键物件"},
+            ],
+            "currency_name": "货币",
+            "currency_amount": 15,
+            "talent": "临危稳手（高压或突发危机下检定+10）",
+            "skill": {"name": "行当基本功", "category": "专长", "realm": "入门", "proficiency": 40, "coefficient": 2.0, "description": "赖以谋生的看家本领"},
+            "npc": {"name": "老周", "role": "地头蛇掌柜", "speaking_style": "嗓门粗、句尾爱带反问", "micro_status": "敲着柜台等答复"},
+            "hidden_endings": ["还清旧账自立门户", "揭穿幕后黑手翻身扬名", "带着核心秘密远走新地界"],
+            "research_basis": "底层职业破局结构",
+        }
+    ]
+
+
+async def generate_anchor_cards(
+    *,
+    world_id: str,
+    world_name: str = "",
+    preset_id: str = "",
+    protagonist_name: str = "",
+    tone: str = "",
+    selected_tags: list[str] | None = None,
+    narrative_structure: dict[str, str] | None = None,
+    world_builder: dict[str, str] | None = None,
+    identity_map: dict[str, str] | None = None,
+    opening_mode: str = "",
+    custom_brief: str = "",
+    entry_mode: str = "native",
+    pace: str = "medium",
+    provider: str | None = None,
+    model: str | None = None,
+) -> dict[str, Any]:
+    world = get_world(world_id)
+    display_name = world_name.strip() or (world["name"] if world else "自定义世界")
+    tags = [str(t).strip() for t in (selected_tags or []) if str(t).strip()][:16]
+    ns = {k: str(v).strip() for k, v in (narrative_structure or {}).items() if str(v).strip()}
+    wb = {k: str(v).strip() for k, v in (world_builder or {}).items() if str(v).strip()}
+    imap = {k: str(v).strip() for k, v in (identity_map or {}).items() if str(v).strip()}
+    inspirations = sample_research_inspirations(world_id, count=3, custom_keywords=" ".join(tags + list(ns.values()) + list(wb.values())) + " " + custom_brief)
+
+    preset_note = ""
+    if world and preset_id:
+        p = next((x for x in (world.get("presets") or []) if x.get("id") == preset_id), None)
+        if p:
+            preset_note = f"特色玩法预设：{p.get('name', '')}（{p.get('note', '')}）"
+
+    ns_labels = {
+        "skeleton": "主线方向", "story_engine": "故事发动机", "growth_mode": "成长与爽感",
+        "conflict_source": "核心冲突来源", "relationship": "关系结构", "info_structure": "信息结构",
+        "embodiment": "存在形态", "trans_mechanism": "穿越机制", "trans_trigger": "穿越触发",
+        "ending_direction": "结局方向",
+    }
+    extra_constraints = []
+    if preset_note:
+        extra_constraints.append(preset_note)
+    if wb:
+        extra_constraints.append("世界构建维度：" + "｜".join(f"{k}={v}" for k, v in wb.items()))
+    if opening_mode.strip():
+        extra_constraints.append(f"开局切入方式：{opening_mode.strip()}")
+    if protagonist_name.strip():
+        extra_constraints.append(f"玩家指定主角姓名：{protagonist_name.strip()}（3张卡都必须使用此姓名）")
+    if imap:
+        extra_constraints.append("多命名空间身份映射（严禁互换）：" + "｜".join(f"{k}={v}" for k, v in imap.items()))
+    if tone.strip():
+        extra_constraints.append(f"指定基调：{tone.strip()}")
+    if ns:
+        extra_constraints.append("完整叙事结构：" + "｜".join(f"{ns_labels.get(k, k)}={v}" for k, v in ns.items()))
+    if tags:
+        extra_constraints.append(f"玩家钦点研究库核心标签（必须自然融入开局与身份）：{'、'.join(tags)}")
+    if custom_brief.strip():
+        extra_constraints.append(f"玩家自由设定备注：{custom_brief.strip()}")
+    extra_block = "\n".join(extra_constraints)
+
+    entry_desc = {
+        "native": "本土土著（直接扎根世界，有明确生计与人际牵绊）",
+        "trans": "异世界穿越/转生（开局自带清晰穿越触发或刚落地的强烈反差，绝不跳过穿越仪式感）",
+        "game": "游戏化世界穿越（停服/登入卷入游戏化异世界，自带可感知的系统面板、等级/技能规则与经典异世界开局钩子）",
+    }.get(entry_mode, "本土土著")
+
+    world_info = ""
+    if world:
+        world_info = f"世界设定：{world['prompt']}\n必见风味：{world['flavor']}\n命名规矩：{world['naming']}"
+    elif custom_brief:
+        world_info = f"玩家自定义世界：{custom_brief}"
+
+    insp_lines = "\n".join(
+        f"- [{x['medium']}] 主角位置：{x['protagonist_role']}｜结构特点：{x['narrative_features']}｜标签：{','.join(x['tags'])}"
+        for x in inspirations
+    )
+
+    prompt = f"""你是中文互动小说/AI跑团的 Session Zero 导演。
+请为玩家生成 **3 张风格迥异、极有网文追更感** 的开局锚定卡，彻底避免“不知道自己是谁、在哪、要干嘛”的空白开局！
+
+【世界】{display_name}
+{world_info}
+{('【玩家高级自定义约束——最高优先级】\n' + extra_block) if extra_block else ''}
+【入场方式】{entry_desc}
+【篇幅】{pace}
+【551部作品研究库抽样参考（只借鉴抽象主角位置与开局结构，严禁照搬原作人名）】
+{insp_lines or '无'}
+
+每张卡片必须满足：
+1. 有明确、符合本世界命名规矩的 **主角姓名 + 身份处境**（严禁留空或叫“无名旅人”）；
+2. 有明确、带世界观质感的 **具体开局地点**；
+3. 有 **2 句大白话「世界现状明牌」（world_premise）**：直接交代这个世界现在怎么运转、谁掌权/谁在斗、眼下最大的危机或机遇是什么，让玩家 3 秒看懂世界！
+4. 有 **1 句极其具体的「当前目标与利害」（clear_goal）**：告诉玩家你现在最紧迫要干成什么事、做成有什么好处、拖下去会丢什么！
+5. 有 **1 个立刻有张力的开场处境（opening_hook）**（严禁云里雾里装深沉，禁止刮锅底/填表等无聊微操）；
+6. 有 **2–3 件具体随身物品**（贴合身份与处境）和合理的初始货币（穷困就少给，富贵就多给）；
+7. 有 **1 条带明确触发条件与+10效果的天赋**（格式：`天赋名（触发条件与+10增益）`）和 **1 个落地技能**；
+8. 有 **1 位开场就在场的具名 NPC**（带 `speaking_style` 口癖与 `micro_status` 2-6字微状态，**说话直给干货或明码标价，绝不当谜语人**）；
+9. 有 **3 个隐藏候选结局（hidden_endings）** 供后续规划器埋伏笔。
+
+只输出合法 JSON 对象：
+{{"cards":[{{"id":"card_1","title":"4-8字吸睛标题","protagonist_name":"姓名","identity":"具体身份与当前处境","location":"具体地点名","world_premise":"1-2句大白话交代世界核心规则、主要势力与眼下局势","clear_goal":"1句极其具体的短期目标与奖惩利害","opening_hook":"2-3句有画面感和直接冲突的开场处境","starting_items":[{{"id":"it_1","name":"物品名","category":"武器/工具/凭证/消耗品","quantity":1,"equipped":true,"description":"简短描述"}}],"currency_name":"银两/铜币/信用点/金币等","currency_amount":15,"talent":"天赋名（具体触发场景检定+10）","skill":{{"name":"技能名","category":"类别","realm":"入门","proficiency":35,"coefficient":2.0,"description":"简短效果"}},"npc":{{"name":"NPC姓名","role":"身份","speaking_style":"说话口癖","micro_status":"2-6字此刻动作神态"}},"hidden_endings":["候选结局1","候选结局2","候选结局3"],"research_basis":"借鉴的结构一句话"}}]}}"""
+
+    try:
+        raw = await llm_client.complete(
+            [{"role": "user", "content": prompt}],
+            provider=provider,
+            model=model,
+            temperature=0.92,
+            max_tokens=3200,
+        )
+        parsed = _extract_json(raw)
+        cards = parsed.get("cards") if isinstance(parsed, dict) else None
+        if isinstance(cards, list) and len(cards) >= 1:
+            return {"world_name": display_name, "inspirations": inspirations, "cards": cards[:3], "fallback": False}
+        err_msg = "模型未返回完整 JSON，已使用兜底开局卡"
+    except Exception as exc:
+        err_msg = f"生成开局卡失败（{exc}），已使用兜底开局卡"
+
+    return {"world_name": display_name, "inspirations": inspirations, "cards": _fallback_cards(display_name, entry_mode, custom_brief), "fallback": True, "warning": err_msg}
