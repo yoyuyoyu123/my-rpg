@@ -1,0 +1,6 @@
+{$WUJI_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy wuji-v2:18800 {
+		flush_interval -1
+	}
+}

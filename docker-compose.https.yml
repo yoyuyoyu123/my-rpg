@@ -1,0 +1,36 @@
+services:
+  wuji-v2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: wuji-rpg-v2
+    restart: unless-stopped
+    expose:
+      - "18800"
+    env_file:
+      - .env
+    environment:
+      WUJI_V2_DATA_DIR: /app/v2/backend/data
+      WUJI_V2_STATIC_DIR: /app/v2/frontend/dist
+    volumes:
+      - ./wuji_data:/app/v2/backend/data
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: wuji-caddy
+    restart: unless-stopped
+    depends_on:
+      - wuji-v2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      WUJI_DOMAIN: ${WUJI_DOMAIN:?Please set WUJI_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
