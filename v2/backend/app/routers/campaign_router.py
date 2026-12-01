@@ -12,6 +12,7 @@ from app.db import dumps, get_conn, loads, utcnow_iso
 from app.engine.crpg_systems import format_novel_markdown
 from app.engine.phase2_systems import summarize_chapter
 from app.engine.phase3_systems import build_campaign_module, evaluate_campaign_ending, roll_travel_event
+from app.engine.style_library import add_custom_style, delete_custom_style, list_all_styles
 from app.engine.turn_loop import _load_session_bundle
 
 router = APIRouter(tags=["campaign"])
@@ -356,5 +357,63 @@ def api_import_module(req: ImportModuleReq) -> dict[str, Any]:
                 ),
             )
     return _load_session_bundle(sid) or {}
+
+
+class CustomStyleCreateReq(BaseModel):
+    name: str = Field(..., min_length=1, max_length=40)
+    sample: str = Field(..., min_length=20, max_length=1000)
+    style: str = "lightnovel"
+    scene: str = "any"
+    tags: list[str] = Field(default_factory=list)
+    rhythm: list[str] = Field(default_factory=list)
+
+
+class BindStyleReq(BaseModel):
+    style_exemplar_id: str = ""
+    custom_style_name: str = ""
+    custom_style_sample: str = ""
+
+
+@router.get("/api/v2/styles")
+def api_list_styles() -> dict[str, Any]:
+    return {"items": list_all_styles()}
+
+
+@router.post("/api/v2/styles")
+def api_create_style(req: CustomStyleCreateReq) -> dict[str, Any]:
+    item = add_custom_style(
+        name=req.name,
+        sample=req.sample,
+        style=req.style,
+        scene=req.scene,
+        tags=req.tags,
+        rhythm=req.rhythm,
+    )
+    return {"ok": True, "item": item, "items": list_all_styles()}
+
+
+@router.delete("/api/v2/styles/{style_id}")
+def api_delete_style(style_id: str) -> dict[str, Any]:
+    ok = delete_custom_style(style_id)
+    if not ok:
+        raise HTTPException(404, "未找到该自定义文风（内置文风不可删除）")
+    return {"ok": True, "items": list_all_styles()}
+
+
+@router.post("/api/v2/sessions/{session_id}/style-exemplar")
+def api_bind_session_style(session_id: str, req: BindStyleReq) -> dict[str, Any]:
+    bundle = _load_session_bundle(session_id)
+    if not bundle:
+        raise HTTPException(404, "会话不存在")
+    intent = bundle["intent"]
+    intent["style_exemplar_id"] = req.style_exemplar_id.strip()
+    intent["custom_style_name"] = req.custom_style_name.strip()[:40]
+    intent["custom_style_sample"] = req.custom_style_sample.strip()[:1000]
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE sessions SET intent_json = ?, updated_at = ? WHERE id = ?",
+            (dumps(intent), utcnow_iso(), session_id),
+        )
+    return {"ok": True, "intent": intent}
 
 

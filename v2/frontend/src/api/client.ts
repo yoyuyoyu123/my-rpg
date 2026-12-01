@@ -603,3 +603,56 @@ export async function streamTurn(
     }
   }
 }
+
+export interface StyleExemplar {
+  id: string;
+  name: string;
+  style: string;
+  scene: string;
+  tags: string[];
+  rhythm: string[];
+  sample: string;
+  builtin?: boolean;
+}
+
+export async function fetchStyleLibrary(): Promise<{ items: StyleExemplar[] }> {
+  const r = await fetch('/api/v2/styles');
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+export async function createCustomStyle(payload: {
+  name: string;
+  sample: string;
+  style?: string;
+  scene?: string;
+  tags?: string[];
+  rhythm?: string[];
+}): Promise<{ ok: boolean; item: StyleExemplar; items: StyleExemplar[] }> {
+  const r = await fetch('/api/v2/styles', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+export async function deleteCustomStyle(styleId: string): Promise<{ ok: boolean; items: StyleExemplar[] }> {
+  const r = await fetch(`/api/v2/styles/${encodeURIComponent(styleId)}`, { method: 'DELETE' });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+export async function bindSessionStyle(
+  sessionId: string,
+  payload: { style_exemplar_id?: string; custom_style_name?: string; custom_style_sample?: string },
+): Promise<{ ok: boolean; intent: Record<string, unknown> }> {
+  const r = await fetch(`/api/v2/sessions/${encodeURIComponent(sessionId)}/style-exemplar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}

@@ -4,14 +4,17 @@ import type { ClockEntry, GameState, InventoryItem, ManualRollResult, NpcEntry, 
 import { MapPanel } from './MapPanel';
 import { MonitorPanel } from './MonitorPanel';
 import { ChapterSummaryBox, ClueBoardBox, EndingBox, LivingWorldBox, PerkPickerBox, ShopAndCraftBox } from './Phase2Panels';
+import { StyleLibraryBox } from './StyleLibraryBox';
 import { TabletopPanel } from './TabletopPanel';
 
 export type DrawerTab = 'map' | 'tabletop' | 'inventory' | 'skills' | 'npcs' | 'memory' | 'events' | 'menu';
 
 interface Props {
+  sessionId: string;
   tab: DrawerTab;
   openOnMobile: boolean;
   intent: Record<string, unknown>;
+  onIntentUpdated: (intent: Record<string, unknown>) => void;
   state: GameState;
   rulesets: RulesetsPayload | null;
   lexicon: WorldLexicon | null;
@@ -91,9 +94,11 @@ interface Props {
 }
 
 export const SideDrawer: React.FC<Props> = ({
+  sessionId,
   tab,
   openOnMobile,
   intent,
+  onIntentUpdated,
   state,
   rulesets,
   lexicon,
@@ -500,6 +505,7 @@ export const SideDrawer: React.FC<Props> = ({
 
       {tab === 'menu' && (
         <>
+          <StyleLibraryBox sessionId={sessionId} intent={intent} onIntentUpdated={onIntentUpdated} />
           <div className="hud-box" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <h4>▸ ⚙ 引擎控制与自适应机制</h4>
             <label style={{ fontSize: 12, color: 'var(--dm)' }}>

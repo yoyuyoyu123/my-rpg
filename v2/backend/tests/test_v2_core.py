@@ -331,3 +331,28 @@ def test_access_password_lock():
         assert client.get("/api/v2/sessions").status_code == 401
     finally:
         settings.wuji_access_password = orig
+
+
+def test_style_corpus_matcher_and_api():
+    from app.engine.style_library import list_all_styles, pick_style_exemplar
+
+    items = list_all_styles()
+    assert len(items) >= 10
+
+    # Turn 0 trans should pick the isekai arrival prologue exemplar
+    ex0 = pick_style_exemplar(
+        style="lightnovel",
+        intent={"entry_mode": "trans", "world_name": "剑与魔法异世界", "selected_tags": ["轻小说", "异世界"]},
+        event={"emotional_beat": "穿越落地"},
+        turn_no=0,
+    )
+    assert ex0 is not None and ex0["id"] == "ln_isekai_prologue"
+
+    # Comedy tags on daily turn should pick comedy banter
+    ex1 = pick_style_exemplar(
+        style="lightnovel",
+        intent={"entry_mode": "trans", "world_name": "异世界", "selected_tags": ["沙雕", "搞笑"]},
+        event={"emotional_beat": "推进"},
+        turn_no=2,
+    )
+    assert ex1 is not None and ex1["id"] == "ln_comedy_banter"

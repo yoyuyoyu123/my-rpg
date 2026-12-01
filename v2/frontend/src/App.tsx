@@ -62,7 +62,7 @@ export const App: React.FC = () => {
   const [pacingSpeed, setPacingSpeed] = useState<'normal' | 'fast'>('fast');
   const [sessions, setSessions] = useState<Array<{ id: string; title: string; world_name: string; turn_no: number; updated_at: string }>>([]);
   const [active, setActive] = useState<SessionBundle | null>(null);
-  const [style, setStyle] = useState<NarrativeStyle>('webnovel');
+  const [style, setStyle] = useState<NarrativeStyle>('lightnovel');
   const [theme, setTheme] = useState<ReadingTheme>('darkgold');
   const [input, setInput] = useState('');
   const [mode, setMode] = useState<'action' | 'intent'>('action');
@@ -653,9 +653,11 @@ export const App: React.FC = () => {
             </nav>
           </main>
           <SideDrawer
+            sessionId={active.id}
             tab={drawerTab}
             openOnMobile={drawerMobileOpen}
             intent={active.intent}
+            onIntentUpdated={(nextIntent) => setActive((prev) => (prev ? { ...prev, intent: nextIntent } : prev))}
             state={active.state}
             rulesets={rulesets}
             lexicon={lexicon}
