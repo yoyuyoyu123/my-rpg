@@ -13,6 +13,29 @@ export async function fetchHealth(): Promise<{ providers: ProviderOption[]; rese
   return r.json();
 }
 
+export async function fetchAuthStatus(): Promise<{ auth_required: boolean; authenticated: boolean }> {
+  const r = await fetch('/api/v2/auth/status');
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+export async function loginWithPassword(password: string): Promise<{ ok: boolean; auth_required: boolean; token: string }> {
+  const r = await fetch('/api/v2/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password }),
+  });
+  if (!r.ok) {
+    const msg = await r.json().catch(() => ({}));
+    throw new Error(msg.detail || `HTTP ${r.status}`);
+  }
+  return r.json();
+}
+
+export async function logoutAccess(): Promise<void> {
+  await fetch('/api/v2/auth/logout', { method: 'POST' });
+}
+
 export async function fetchWorlds(): Promise<WorldMeta[]> {
   const r = await fetch('/api/v2/worlds');
   if (!r.ok) throw new Error(`HTTP ${r.status}`);

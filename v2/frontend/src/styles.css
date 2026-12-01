@@ -24,7 +24,7 @@ body[data-theme='parchment'] {
 html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(--t); font-family: "Noto Serif SC", "PingFang SC", "Microsoft YaHei", serif; }
 button, input, textarea, select { font-family: inherit; }
 
-.app-shell { display: flex; flex-direction: column; height: 100%; }
+.app-shell { display: flex; flex-direction: column; height: 100%; height: 100dvh; }
 .topbar { height: 48px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; background: var(--bg2); border-bottom: 1px solid var(--border); flex-shrink: 0; gap: 12px; }
 .brand { font-weight: 700; color: var(--g); letter-spacing: 1px; font-size: 15px; display: flex; align-items: center; gap: 10px; }
 .brand small { color: var(--dm); font-weight: 400; font-size: 12px; }
@@ -107,4 +107,30 @@ button, input, textarea, select { font-family: inherit; }
   .drawer-col { right: 0; width: 320px; }
   .hud-col.mobile-open, .drawer-col.mobile-open { display: flex; }
   .dtab.close-mob { display: inline-block; }
+}
+
+/* Cloud Access Password Gate */
+.auth-gate { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.auth-card { width: 100%; max-width: 360px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 24px 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.35); }
+.auth-card h2 { margin: 0; font-size: 18px; color: var(--g); }
+.auth-card p { margin: 0; font-size: 13px; color: var(--dm); line-height: 1.6; }
+
+/* Mobile Portrait Refinements */
+@media (max-width: 768px) {
+  .topbar { padding: 0 10px; gap: 8px; }
+  .brand { font-size: 14px; white-space: nowrap; }
+  .brand small { display: none; }
+  .top-controls { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .top-controls::-webkit-scrollbar { display: none; }
+  .top-controls select, .top-controls .btn { white-space: nowrap; flex-shrink: 0; padding: 5px 8px; }
+  .sz-wrap { padding: 14px 12px 36px; }
+  .story-scroll { padding: 12px 12px; gap: 10px; }
+  .nar-card { padding: 13px 14px; }
+  .ply-bubble { max-width: 92%; }
+  .action-bar { padding: 8px 10px 8px; }
+  .action-input { font-size: 16px; }
+  .bottom-dock { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; padding: 6px 10px calc(8px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .bottom-dock::-webkit-scrollbar { display: none; }
+  .dock-btn { white-space: nowrap; flex-shrink: 0; }
+  .hud-col, .drawer-col { width: min(92vw, 340px); }
 }

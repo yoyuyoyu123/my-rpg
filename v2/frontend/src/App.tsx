@@ -12,6 +12,7 @@ import {
   evaluateEnding,
   exportCampaignModule,
   exportNovelMarkdown,
+  fetchAuthStatus,
   fetchHealth,
   fetchRulesets,
   fetchSession,
@@ -20,6 +21,8 @@ import {
   fetchWorlds,
   forkSession,
   generatePerks,
+  loginWithPassword,
+  logoutAccess,
   manualRoll,
   mutateCalendar,
   mutateInventory,
@@ -73,6 +76,12 @@ export const App: React.FC = () => {
   const [hudMobileOpen, setHudMobileOpen] = useState(false);
   const [drawerMobileOpen, setDrawerMobileOpen] = useState(false);
 
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authRequired, setAuthRequired] = useState(false);
+  const [authenticated, setAuthenticated] = useState(true);
+  const [authPassword, setAuthPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+
   const refreshLobby = async () => {
     const [w, s, h, r] = await Promise.all([fetchWorlds(), fetchSessions(), fetchHealth(), fetchRulesets()]);
     setWorlds(w);
@@ -82,8 +91,43 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    refreshLobby().catch((e) => setErrorMsg(String(e)));
+    fetchAuthStatus()
+      .then((st) => {
+        setAuthRequired(st.auth_required);
+        setAuthenticated(st.authenticated);
+        setAuthChecked(true);
+        if (!st.auth_required || st.authenticated) {
+          return refreshLobby();
+        }
+      })
+      .catch((e) => {
+        setAuthChecked(true);
+        setErrorMsg(String(e));
+      });
   }, []);
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!authPassword.trim() || authBusy) return;
+    setAuthBusy(true);
+    setErrorMsg('');
+    try {
+      await loginWithPassword(authPassword.trim());
+      setAuthenticated(true);
+      setAuthPassword('');
+      await refreshLobby();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await logoutAccess();
+    setActive(null);
+    setAuthenticated(false);
+  };
 
   useEffect(() => {
     document.body.setAttribute('data-theme', theme);
@@ -491,6 +535,11 @@ export const App: React.FC = () => {
               </button>
             </>
           )}
+          {authRequired && authenticated && (
+            <button className="btn" onClick={() => void handleLogout()} title="锁定当前会话">
+              🔒 锁定
+            </button>
+          )}
         </div>
       </header>
 
@@ -500,7 +549,25 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {!active ? (
+      {authChecked && authRequired && !authenticated ? (
+        <div className="auth-gate">
+          <form className="auth-card" onSubmit={(e) => void handleAuthSubmit(e)}>
+            <h2>🔐 无界 RPG 2.0 访问验证</h2>
+            <p>当前实例已开启公网访问口令锁。请输入你在服务器配置的访问口令，验证后浏览器会自动保持登录。</p>
+            <input
+              className="sz-input"
+              type="password"
+              placeholder="输入访问口令…"
+              value={authPassword}
+              onChange={(e) => setAuthPassword(e.target.value)}
+              autoFocus
+            />
+            <button className="btn primary" type="submit" disabled={authBusy || !authPassword.trim()}>
+              {authBusy ? '验证中…' : '解锁进入'}
+            </button>
+          </form>
+        </div>
+      ) : !active ? (
         <SessionZero
           worlds={worlds}
           sessions={sessions}
