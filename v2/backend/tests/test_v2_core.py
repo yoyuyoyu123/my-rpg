@@ -298,3 +298,36 @@ def test_universal_world_engine_cozy_and_hardcore():
     # Calendar day trigger
     due_cal = check_due_calendar_events(st)
     assert len(due_cal) == 1 and due_cal[0]["status"] == "active"
+
+
+def test_access_password_lock():
+    from fastapi.testclient import TestClient
+    from app.config import settings
+    from app.main import app
+
+    orig = settings.wuji_access_password
+    try:
+        settings.wuji_access_password = "secret-cloud-pass"
+        client = TestClient(app)
+
+        # Health & auth status are public
+        assert client.get("/api/v2/health").status_code == 200
+        st = client.get("/api/v2/auth/status").json()
+        assert st["auth_required"] is True and st["authenticated"] is False
+
+        # Protected routes rejected without password
+        assert client.get("/api/v2/sessions").status_code == 401
+
+        # Wrong password rejected
+        assert client.post("/api/v2/auth/login", json={"password": "wrong"}).status_code == 401
+
+        # Correct password sets cookie & returns token
+        ok = client.post("/api/v2/auth/login", json={"password": "secret-cloud-pass"})
+        assert ok.status_code == 200 and ok.json()["ok"] is True
+        assert client.get("/api/v2/sessions").status_code == 200
+
+        # Logout clears cookie
+        assert client.post("/api/v2/auth/logout").status_code == 200
+        assert client.get("/api/v2/sessions").status_code == 401
+    finally:
+        settings.wuji_access_password = orig

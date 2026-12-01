@@ -1,16 +1,19 @@
 """Wuji 2.0 FastAPI Entrypoint — Core Session & Streaming Turn API + Modular Domain Routers."""
 from __future__ import annotations
 
+import hashlib
+import hmac
 import uuid
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app.config import settings
+from app.config import V2_STATIC_DIR, settings
 from app.db import dumps, get_conn, init_db, utcnow_iso
 from app.engine.session_zero import generate_anchor_cards
 from app.engine.turn_loop import _load_session_bundle, run_turn_stream
@@ -33,10 +36,74 @@ app = FastAPI(title="无界 RPG 2.0 引擎", version="2.0.0-alpha", lifespan=lif
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
-    allow_credentials=False,
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+_AUTH_COOKIE_NAME = "wuji_auth"
+_AUTH_PUBLIC_PATHS = {"/api/v2/health", "/api/v2/auth/status", "/api/v2/auth/login", "/api/v2/auth/logout"}
+
+
+def _expected_auth_token() -> str:
+    pw = (settings.wuji_access_password or "").strip()
+    if not pw:
+        return ""
+    return hmac.new(pw.encode("utf-8"), b"wuji-rpg-v2-access-token", hashlib.sha256).hexdigest()
+
+
+def _is_authenticated(request: Request) -> bool:
+    expected = _expected_auth_token()
+    if not expected:
+        return True
+    token = request.headers.get("X-Wuji-Token") or request.cookies.get(_AUTH_COOKIE_NAME) or ""
+    return bool(token) and hmac.compare_digest(token, expected)
+
+
+@app.middleware("http")
+async def access_password_middleware(request: Request, call_next):
+    path = request.url.path
+    if request.method == "OPTIONS" or not path.startswith("/api/v2") or path in _AUTH_PUBLIC_PATHS:
+        return await call_next(request)
+    if not _is_authenticated(request):
+        return JSONResponse(status_code=401, content={"detail": "需要访问口令", "auth_required": True})
+    return await call_next(request)
+
+
+class AuthLoginReq(BaseModel):
+    password: str = Field(..., min_length=1, max_length=256)
+
+
+@app.get("/api/v2/auth/status")
+def auth_status(request: Request) -> dict[str, Any]:
+    required = bool((settings.wuji_access_password or "").strip())
+    return {"auth_required": required, "authenticated": _is_authenticated(request)}
+
+
+@app.post("/api/v2/auth/login")
+def auth_login(req: AuthLoginReq, response: Response) -> dict[str, Any]:
+    pw = (settings.wuji_access_password or "").strip()
+    if not pw:
+        return {"ok": True, "auth_required": False, "token": ""}
+    if not hmac.compare_digest(req.password.strip(), pw):
+        raise HTTPException(401, "访问口令错误")
+    token = _expected_auth_token()
+    response.set_cookie(
+        key=_AUTH_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        max_age=30 * 24 * 3600,
+    )
+    return {"ok": True, "auth_required": True, "token": token}
+
+
+@app.post("/api/v2/auth/logout")
+def auth_logout(response: Response) -> dict[str, Any]:
+    response.delete_cookie(key=_AUTH_COOKIE_NAME)
+    return {"ok": True}
+
+
 app.include_router(world_router)
 app.include_router(tabletop_router)
 app.include_router(workshop_router)
@@ -283,5 +350,22 @@ async def turn_stream(session_id: str, req: TurnStreamReq) -> StreamingResponse:
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+# ── Single-Port Production Static Hosting (serves built v2/frontend/dist) ──
+if (V2_STATIC_DIR / "index.html").is_file():
+    _assets_dir = V2_STATIC_DIR / "assets"
+    if _assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(_assets_dir)), name="frontend-assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_frontend_spa(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(404, "Not Found")
+        if full_path:
+            candidate = (V2_STATIC_DIR / full_path).resolve()
+            if candidate.is_file() and candidate.is_relative_to(V2_STATIC_DIR):
+                return FileResponse(str(candidate))
+        return FileResponse(str(V2_STATIC_DIR / "index.html"))
 
 
