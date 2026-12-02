@@ -82,6 +82,18 @@ export const CharacterHud: React.FC<Props> = ({
           <span>🕒 第 {state.world_time?.day || 1} 天 · {state.world_time?.period || '黄昏'} · {state.world_time?.weather || '阴云'}</span>
           {state.profile?.alignment && <span style={{ color: 'var(--g)' }}>{state.profile.alignment}</span>}
         </div>
+        {state.story_fsm && (
+          <div style={{ marginTop: 6, padding: '5px 8px', borderRadius: 6, background: 'rgba(212,180,118,0.08)', border: '1px solid var(--border)', fontSize: 11, display: 'flex', flexDirection: 'column', gap: 3 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ color: 'var(--g)', fontWeight: 600 }}>⚙ {state.story_fsm.rank_label}</span>
+              <span style={{ color: 'var(--dm)' }}>{state.story_fsm.phase_label}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--dm)', fontSize: 10 }}>
+              <span>{state.story_fsm.allow_new_npc ? '🟢 NPC自由互动' : '🔒 独行探索保护期'}</span>
+              <span>🎁 收获充能 {state.story_fsm.turns_since_reward}/{state.story_fsm.pity_threshold}</span>
+            </div>
+          </div>
+        )}
         {(state.companions || []).length > 0 ? (
           <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 5 }}>
             {(state.companions || []).map((c) => (

@@ -420,6 +420,22 @@ export interface GameState {
   world_events?: WorldEventEntry[];
   world_news?: WorldNewsEntry[];
   world_epithet?: string;
+  story_fsm?: {
+    phase: string;
+    phase_label: string;
+    archetype: string;
+    cheat_type: string;
+    solo_turns_done: number;
+    solo_turns_target: number;
+    turns_since_reward: number;
+    pity_threshold: number;
+    gacha_pity: number;
+    gacha_pulls: number;
+    rank_index: number;
+    rank_label: string;
+    pivot_epoch: number;
+    allow_new_npc: boolean;
+  };
   world_economy?: { price_multiplier?: number };
   npc_lives?: NpcLifeEntry[];
   plot_threads?: PlotThreadEntry[];

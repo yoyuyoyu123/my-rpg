@@ -356,3 +356,40 @@ def test_style_corpus_matcher_and_api():
         turn_no=2,
     )
     assert ex1 is not None and ex1["id"] == "ln_comedy_banter"
+
+
+def test_world_adaptive_story_fsm():
+    from app.engine.story_fsm import apply_fsm_post_turn, pre_turn_fsm
+
+    # 1. Cyberpunk junkyard gacha fresh start -> adapts archetype=scifi, cheat=gacha, blocks NPC in SOLO_EXPLORE!
+    intent = {
+        "world_id": "cyber",
+        "world_name": "赛博近未来",
+        "custom_brief": "得到抽卡系统后从垃圾场苏醒",
+        "entry_mode": "trans",
+        "start_mode": "fresh",
+        "isekai_trope": "",
+        "selected_tags": ["赛博朋克", "抽卡扭蛋"],
+    }
+    state = {"resources": {"生命": 20, "信用点": 10}, "inventory": [], "skills": [], "talents": []}
+    ctx0 = pre_turn_fsm(state=state, intent=intent, npcs=[], player_input="开始第一章", turn_no=0)
+    assert ctx0["fsm"]["archetype"] == "scifi"
+    assert ctx0["fsm"]["cheat_type"] == "gacha"
+    assert ctx0["allow_new_npc"] is False
+
+    # Turn 1: SOLO_EXPLORE still blocks unsolicited NPC, explicit gacha pull guarantees real cyberware reward!
+    ctx1 = pre_turn_fsm(state=state, intent=intent, npcs=[], player_input="先试试首次免费抽卡！", turn_no=1)
+    assert ctx1["phase"] == "SOLO_EXPLORE" and ctx1["allow_new_npc"] is False
+    assert ctx1["forced_reward"] is not None and ctx1["forced_reward"]["kind"] == "gacha_pull"
+    deltas = []
+    apply_fsm_post_turn(state=state, intent=intent, muts={}, fsm_ctx=ctx1, deltas=deltas, turn_no=1)
+    assert len(state["inventory"]) == 1 and state["resources"]["信用点"] > 10
+
+    # Turn 2: Player says "不管了" -> PivotBreakerFSM physically cuts old turns, still in solo protection!
+    ctx2 = pre_turn_fsm(state=state, intent=intent, npcs=[], player_input="不管了，换地方继续翻垃圾", turn_no=2)
+    assert ctx2["pivot_triggered"] is True and ctx2["cut_before_turn"] == 2
+    assert ctx2["phase"] == "SOLO_EXPLORE" and ctx2["allow_new_npc"] is False
+
+    # Turn 3: After 2 solo exploration turns, unlocks FIRST_CONTACT organically!
+    ctx3 = pre_turn_fsm(state=state, intent=intent, npcs=[], player_input="往远处亮灯的据点走去", turn_no=3)
+    assert ctx3["phase"] == "FIRST_CONTACT" and ctx3["allow_new_npc"] is True
