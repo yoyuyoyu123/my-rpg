@@ -393,3 +393,12 @@ def test_world_adaptive_story_fsm():
     # Turn 3: After 2 solo exploration turns, unlocks FIRST_CONTACT organically!
     ctx3 = pre_turn_fsm(state=state, intent=intent, npcs=[], player_input="往远处亮灯的据点走去", turn_no=3)
     assert ctx3["phase"] == "FIRST_CONTACT" and ctx3["allow_new_npc"] is True
+
+    # 2. Hardcore CoC/Horror campaign -> pity_threshold=0, NEVER drops shiny loot!
+    grim_intent = {"world_id": "horror", "world_name": "克苏鲁诡秘", "ruleset_id": "coc7e", "selected_tags": ["克苏鲁", "黑色悬疑"]}
+    grim_state = {"resources": {"生命": 12, "理智": 60}, "inventory": [], "skills": [], "talents": []}
+    g0 = pre_turn_fsm(state=grim_state, intent=grim_intent, npcs=[], player_input="开始", turn_no=0)
+    assert g0["fsm"]["profile_id"] == "hardcore_grim" and g0["fsm"]["pity_threshold"] == 0
+    grim_state["story_fsm"]["turns_since_reward"] = 10
+    g5 = pre_turn_fsm(state=grim_state, intent=grim_intent, npcs=[], player_input="在雨夜里调查旧教堂", turn_no=5)
+    assert g5["forced_reward"] is None

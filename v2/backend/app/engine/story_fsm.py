@@ -29,6 +29,64 @@ CULTIVATE_KEYWORDS = (
 )
 
 
+def detect_campaign_profile(intent: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
+    """Derives the FSM's pacing, reward policy, and tone rules directly from this campaign's tags, tone & ruleset.
+
+    Ensures a horror/CoC/realistic campaign NEVER gets mobile-game SSR loot drops,
+    while a gacha/isekai power-fantasy campaign gets snappy payoff loops!
+    """
+    ns = intent.get("narrative_structure") or {}
+    blob = " ".join([
+        str(intent.get("world_id") or ""),
+        str(intent.get("world_name") or ""),
+        str(intent.get("custom_brief") or ""),
+        str(intent.get("ruleset_id") or ""),
+        " ".join(str(t) for t in (intent.get("selected_tags") or [])),
+        " ".join(str(v) for v in ns.values()),
+        " ".join(str(t) for t in (state.get("talents") or [])),
+    ]).lower()
+
+    if any(k in blob for k in ("克苏鲁", "coc7e", "恐怖", "诡秘", "horror", "规则怪谈", "黑色悬疑", "严肃正剧", "生存逃亡", "绝望", "硬核求生", "写实")):
+        return {
+            "id": "hardcore_grim",
+            "label": "硬核写实/悬疑",
+            "pity_threshold": 0,  # 0 = disabled! Never force-drop shiny loot in horror/realistic runs
+            "auto_loot": False,
+            "allow_mystery": True,
+        }
+    if any(k in blob for k in ("抽卡", "扭蛋", "盲盒", "系统流", "无敌", "爽文", "爽快热血", "废柴逆袭", "扮猪吃虎", "满级无敌")):
+        return {
+            "id": "power_fantasy",
+            "label": "爽文/外挂成长",
+            "pity_threshold": 2,
+            "auto_loot": True,
+            "allow_mystery": False,
+        }
+    if any(k in blob for k in ("温馨", "治愈", "种田", "美食", "慢生活", "日常", "经营", "校园", "modernlife")):
+        return {
+            "id": "cozy_slice",
+            "label": "轻松/温馨日常",
+            "pity_threshold": 3,
+            "auto_loot": False,
+            "allow_mystery": False,
+        }
+    if any(k in blob for k in ("稳健发育", "凡人稳步积累", "熟练度", "修炼", "平稳", "从出生重新成长")):
+        return {
+            "id": "steady_growth",
+            "label": "平稳扎实升级",
+            "pity_threshold": 3,
+            "auto_loot": False,
+            "allow_mystery": False,
+        }
+    return {
+        "id": "balanced_adventure",
+        "label": "标准自由冒险",
+        "pity_threshold": 4,
+        "auto_loot": True,
+        "allow_mystery": False,
+    }
+
+
 def detect_world_archetype(intent: dict[str, Any]) -> str:
     """Adaptively classifies world flavor without hardcoding a fixed genre list."""
     blob = " ".join([
@@ -64,7 +122,9 @@ def detect_cheat_archetype(intent: dict[str, Any], state: dict[str, Any]) -> str
     return "adventure"
 
 
-def _world_rank_ladder(archetype: str) -> list[str]:
+def _world_rank_ladder(archetype: str, profile_id: str = "") -> list[str]:
+    if profile_id == "hardcore_grim":
+        return ["局外初探", "线索初现", "步入险境", "危机四伏", "深渊边缘", "直面真相"]
     return {
         "scifi": ["街头无名客", "E级改装新人", "D级义体佣兵", "C级黑市熟手", "B级精英骇客", "A级都市传奇", "S级霓虹神话"],
         "xianxia": ["凡人起步", "炼气初期", "炼气圆满", "筑基境", "金丹大道", "元婴真君", "化神尊者"],
@@ -176,11 +236,12 @@ def _adaptive_reward_seed(archetype: str, cheat_type: str, rarity: str, currency
 
 
 def ensure_story_fsm(state: dict[str, Any], intent: dict[str, Any], npcs: list[dict[str, Any]]) -> dict[str, Any]:
-    """Idempotently initializes and returns state['story_fsm'] adapted to the world."""
+    """Idempotently initializes and returns state['story_fsm'] adapted to the world & campaign tags."""
     fsm = state.get("story_fsm")
     archetype = detect_world_archetype(intent)
     cheat_type = detect_cheat_archetype(intent, state)
-    ladder = _world_rank_ladder(archetype)
+    profile = detect_campaign_profile(intent, state)
+    ladder = _world_rank_ladder(archetype, profile["id"])
     labels = _phase_display_map(archetype)
 
     if not isinstance(fsm, dict) or not fsm.get("phase"):
@@ -197,10 +258,13 @@ def ensure_story_fsm(state: dict[str, Any], intent: dict[str, Any], npcs: list[d
             "phase_label": labels.get(init_phase, init_phase),
             "archetype": archetype,
             "cheat_type": cheat_type,
+            "profile_id": profile["id"],
+            "profile_label": profile["label"],
+            "auto_loot": profile["auto_loot"],
             "solo_turns_done": 0,
             "solo_turns_target": 2 if (start_mode == "fresh" and trope not in ("goddess", "summon")) else 0,
             "turns_since_reward": 0,
-            "pity_threshold": 2,
+            "pity_threshold": profile["pity_threshold"],
             "gacha_pity": 0,
             "gacha_pulls": 0,
             "rank_index": 0,
@@ -214,6 +278,10 @@ def ensure_story_fsm(state: dict[str, Any], intent: dict[str, Any], npcs: list[d
     else:
         fsm["archetype"] = archetype
         fsm["cheat_type"] = cheat_type
+        fsm["profile_id"] = profile["id"]
+        fsm["profile_label"] = profile["label"]
+        fsm["auto_loot"] = profile["auto_loot"]
+        fsm["pity_threshold"] = profile["pity_threshold"]
         fsm["phase_label"] = labels.get(fsm["phase"], fsm["phase"])
         idx = max(0, min(len(ladder) - 1, int(fsm.get("rank_index") or 0)))
         fsm["rank_label"] = ladder[idx]
@@ -285,8 +353,9 @@ def pre_turn_fsm(
 
     if turn_no > 0:
         since = int(fsm.get("turns_since_reward") or 0)
-        pity_th = max(1, int(fsm.get("pity_threshold") or 2))
-        if explicit_system or since >= pity_th or (explicit_cultivate and fsm["cheat_type"] == "cultivation"):
+        pity_th = int(fsm.get("pity_threshold") or 0)  # 0 means disabled (e.g. hardcore_grim / horror / realistic)
+        allow_pity = pity_th > 0 and since >= pity_th
+        if explicit_system or allow_pity or (explicit_cultivate and fsm["cheat_type"] == "cultivation"):
             pity = int(fsm.get("gacha_pity") or 0) + 1
             roll = random.randint(1, 100)
             if pity >= 4 or roll >= 82 or (explicit_system and int(fsm.get("gacha_pulls") or 0) == 0):
@@ -301,7 +370,12 @@ def pre_turn_fsm(
             if explicit_system:
                 fsm["gacha_pulls"] = int(fsm.get("gacha_pulls") or 0) + 1
             eff_cheat = "gacha" if explicit_system else ("cultivation" if explicit_cultivate else fsm["cheat_type"])
+            # Non-auto-loot profiles (steady_growth / cozy_slice) only grant XP/currency/inspiration, never random SSR weapons
+            if not fsm.get("auto_loot") and not explicit_system and eff_cheat == "gacha":
+                eff_cheat = "cultivation"
             forced_reward = _adaptive_reward_seed(fsm["archetype"], eff_cheat, rarity, currency_key)
+            if not fsm.get("auto_loot") and not explicit_system:
+                forced_reward.pop("item", None)
 
     # 4. Build concise, deterministic directives for Adjudicator & Writer
     adj_lines = [
@@ -378,7 +452,7 @@ def apply_fsm_post_turn(
         fsm["turns_since_reward"] = int(fsm.get("turns_since_reward") or 0) + 1
 
     # 2. World-adaptive Rank / Realm Ladder progression (deterministic from Level & XP)
-    ladder = _world_rank_ladder(fsm["archetype"])
+    ladder = _world_rank_ladder(fsm["archetype"], str(fsm.get("profile_id") or ""))
     lvl = max(1, int(state.get("level") or 1))
     xp = max(0, int(state.get("xp") or 0))
     target_idx = min(len(ladder) - 1, max(lvl - 1, xp // 80))

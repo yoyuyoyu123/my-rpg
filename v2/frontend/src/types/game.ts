@@ -425,6 +425,9 @@ export interface GameState {
     phase_label: string;
     archetype: string;
     cheat_type: string;
+    profile_id?: string;
+    profile_label?: string;
+    auto_loot?: boolean;
     solo_turns_done: number;
     solo_turns_target: number;
     turns_since_reward: number;
