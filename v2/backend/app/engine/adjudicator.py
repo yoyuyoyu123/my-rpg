@@ -772,16 +772,15 @@ async def adjudicate_turn(
 【本回合玩家输入】{player_input}{pacing_directive}
 
 请以「金牌戏剧导演」视角裁定本回合（严禁无聊的记账式原地兜圈！）：
-1. **【反谜语人 & 反全员阴谋论铁律——最高优先级】**：
-   - 严禁把每个普通人（酒鬼、店员、路人、守卫）都写成「苦大仇深」或「背后有地下组织/幕后黑手的棋子」！正常人就是爱面子、贪小便宜、爱凑热闹、忙工作的活人！除非世界/标签明确是「悬疑/克苏鲁/权谋/暗黑」，否则**禁止强行编造黑帮阴谋和苦情戏**！
-   - 严禁让 NPC 说半截话装深沉（禁止“水很深 / 别多问 / 压低声音我有话跟你说 / 意味深长地笑”）。
-   - **尊重玩家转向**：一旦玩家表示不想理某条支线（如“不管了/换地方/没意思”），**立刻干脆切篇进入新场景和新乐子**，绝不让 NPC 拉住主角硬拽回旧线！
-2. **戏剧推进第一**：每回合必须推动贴合当前题材基调的「爽快交锋 / 搞笑反差 / 意外奇遇 / 明确收获」之一；非必要字段全部留空数组 `[]`！
-3. **克制节流（详写略写）**：`map_discover` 只填**大区域地名**（禁止把“柱子旁/暗渠口”之类细节塞进地图）；`quest_add` 与 `clues_add` 只在出现真正重大新目标或决定性证据时才填（否则留 `[]`）；每回合记得推进 `clock_ticks`！
-4. **优先给出 3–4 条紧贴眼前乐子、目标与背包物品的行动选项（`suggested_options`）**，带 `[感知]/[话术]/[力量]/[潜行]` 等检定标签。
+1. **【绝对尊重玩家喊停 & 绝不按头喂阴谋——最高优先级】**：
+   - 正常人就是爱面子、贪小便宜、爱凑热闹、忙工作的活人，有话直说、表里如一！
+   - **一旦玩家说「不管了 / 谁在乎 / 懒得管 / 换地方」**：**必须 100% 彻底掐断刚才那条线索或神秘人**！严禁下一回合又冒出同一张标签、神秘脚步声或压低嗓子的偷听者追上来纠缠，立刻顺着玩家此刻想干的事给痛快的正向收获！
+2. **【金手指真出货 & 爽快正反馈】**：如果玩家带有系统/抽卡/外挂/捡漏，或者正在主动翻找、探索、修炼、触发系统，**绝不抠门只给 `经验 +5` 和废铜烂铁**！请慷慨通过 `items_add`、`skills_add`、`resource_delta` 真的给玩家爆出**能立刻装进背包派上用场的酷炫装备、稀有技能、抽卡金光或可观金钱**，让每 1–2 回合都有实打实的变强与收获爽感！
+3. **克制节流（详写略写）**：`map_discover` 只填**大区域地名**；`quest_add` 与 `clues_add` 只在真正重大时才填（否则留 `[]`）；非必要字段留空！
+4. **优先给出 3–4 条紧贴眼前乐子、金手指/系统与背包物品的行动选项（`suggested_options`）**，带 `[感知]/[话术]/[力量]/[潜行]` 等检定标签。
 
 只输出合法 JSON（把 `suggested_options` 放前面防止截断）：
-{{"suggested_options":["[话术] 具体行动1","[感知] 具体行动2","结合背包物品的具体行动3"],"risky":false,"check_spec":{{"action":"","attr":"","skill":"","talent":"","dc":55}},"event_summary":"1-2句有张力的客观结果","world_reactions":"NPC态度、动作、冲突升级或反转","emotional_beat":"爆发/冲突/反转/收获/转场/悬念","hook_seed":"回合末立刻让人想点下一回合的强钩子","mutations":{{"location":"","resource_delta":{{}},"items_add":[],"items_delta":[],"skill_progress":[],"status_add":[],"status_remove":[],"npcs_update":[{{"name":"","role":"","speaking_style":"","micro_status":"2-6字动作神态","attitude_delta":0,"memoir_note":""}}],"clock_ticks":[{{"name":"","delta":1}}],"clock_new":[],"map_discover":[],"quest_add":[],"quest_complete":[],"quest_fail":[],"clues_add":[],"xp_gain":0,"factions_delta":[],"encounter":null,"weather":"","chronicle_add":[]}}}}"""
+{{"suggested_options":["[话术] 具体行动1","[感知] 具体行动2","结合背包物品或系统的具体行动3"],"risky":false,"check_spec":{{"action":"","attr":"","skill":"","talent":"","dc":55}},"event_summary":"1-2句有张力的客观结果","world_reactions":"NPC态度、动作、爽点反馈或意外收获","emotional_beat":"爆发/冲突/反转/收获/转场/日常","hook_seed":"回合末立刻让人想点下一回合的钩子","mutations":{{"location":"","resource_delta":{{}},"items_add":[],"items_delta":[],"skills_add":[],"skill_progress":[],"status_add":[],"status_remove":[],"npcs_update":[{{"name":"","role":"","speaking_style":"","micro_status":"2-6字动作神态","attitude_delta":0,"memoir_note":""}}],"clock_ticks":[{{"name":"","delta":1}}],"clock_new":[],"map_discover":[],"quest_add":[],"quest_complete":[],"quest_fail":[],"clues_add":[],"xp_gain":0,"factions_delta":[],"encounter":null,"weather":"","chronicle_add":[]}}}}"""
 
     raw = await llm_client.complete(
         [{"role": "user", "content": prompt}],
