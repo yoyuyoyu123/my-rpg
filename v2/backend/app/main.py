@@ -311,6 +311,7 @@ def create_session(req: CreateSessionReq) -> dict[str, Any]:
     title = f"{req.world_name} · {state['name']}"
 
     npc_raw = card.get("npc") if isinstance(card.get("npc"), dict) else None
+    allow_opening_npc = req.isekai_trope in ("goddess", "summon") or req.start_mode == "preset"
     with get_conn() as conn:
         conn.execute(
             """
@@ -319,7 +320,7 @@ def create_session(req: CreateSessionReq) -> dict[str, Any]:
             """,
             (sid, title, req.world_id, req.world_name, req.pace, req.narrative_style, dumps(intent), dumps(state), dumps(clocks), now, now),
         )
-        if npc_raw and npc_raw.get("name"):
+        if allow_opening_npc and npc_raw and npc_raw.get("name"):
             conn.execute(
                 """
                 INSERT INTO npcs (id, session_id, name, role, speaking_style, micro_status, attitude, lock_level, knows_json, memoir, updated_turn)

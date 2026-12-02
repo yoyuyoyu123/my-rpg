@@ -185,6 +185,18 @@ async def generate_anchor_cards(
         else ""
     )
 
+    needs_opening_npc = isekai_trope in ("goddess", "summon")
+    npc_json_hint = (
+        '"npc":{"name":"神明或NPC姓名","role":"身份","speaking_style":"说话口癖","micro_status":"2-6字动作神态"}'
+        if needs_opening_npc
+        else '"npc":null'
+    )
+    npc_rule_line = (
+        "8. 有 **1 位开场就在场的具名 NPC**（如转生神明或王宫鉴定师，性格鲜活直爽）；"
+        if needs_opening_npc
+        else "8. **开场必须保持主角独自一人（`npc` 固定填 `null`）**：大多数好故事都是先让主角独自醒来、探索环境、摸索外挂/金手指，等探索一会儿后再自然遇到第一个 NPC！严禁开局就强塞一个 NPC 在旁边说教！"
+    )
+
     prompt = f"""你是中文畅销网文与轻小说的 Session Zero 导演。
 请为玩家生成 **3 张风格迥异、极有代入感与追更欲** 的开局卡！
 
@@ -206,11 +218,11 @@ async def generate_anchor_cards(
 5. 有 **1 个生动有画面感的开场一幕（opening_hook）**（写清具体怎么来到/醒在这个开局地点，像正统网文/轻小说第一章）；
 6. 有 **2–3 件朴实有用的初始物品**和合理的起步资金；
 7. 有 **1 条带明确触发条件与+10效果的天赋**（格式：`天赋名（触发条件与+10增益）`）和 **1 个起步技能**；
-8. **开场 NPC 为完全可选项**（`npc` 可以为 `null`！）：如果场景适合独自一人开局（如垃圾场/荒野/密室醒来、独自翻找外挂），**请把 `npc` 设为 `null`，严禁强行塞个 NPC 出来搭话**；只有像面见神明、公会登记、王宫召唤这种天然有人的场合才填 1 位性格直爽鲜活的 NPC；
+{npc_rule_line}
 9. 有 **3 个长线成长愿景（hidden_endings）**（如成长为传奇、建立势力、逍遥游历等）。
 
 只输出合法 JSON 对象：
-{{"cards":[{{"id":"card_1","title":"4-8字吸睛标题","protagonist_name":"姓名","identity":"具体身份与当前处境","location":"具体地点名","world_premise":"1-2句大白话交代世界核心规则、主要势力与眼下局势","clear_goal":"1句极其具体的短期目标与奖惩利害","opening_hook":"2-3句有画面感和直接冲突的开场处境","starting_items":[{{"id":"it_1","name":"物品名","category":"武器/工具/凭证/消耗品","quantity":1,"equipped":true,"description":"简短描述"}}],"currency_name":"银两/铜币/信用点/金币等","currency_amount":15,"talent":"天赋名（具体触发场景检定+10）","skill":{{"name":"技能名","category":"类别","realm":"入门","proficiency":35,"coefficient":2.0,"description":"简短效果"}},"npc":{{"name":"NPC姓名","role":"身份","speaking_style":"说话口癖","micro_status":"2-6字此刻动作神态"}},"hidden_endings":["候选结局1","候选结局2","候选结局3"],"research_basis":"借鉴的结构一句话"}}]}}"""
+{{"cards":[{{"id":"card_1","title":"4-8字吸睛标题","protagonist_name":"姓名","identity":"具体身份与当前处境","location":"具体地点名","world_premise":"1-2句大白话交代世界核心规则、主要势力与眼下局势","clear_goal":"1句带爽感期待的短期起步目标","opening_hook":"2-3句有画面感和落地细节的开场一幕","starting_items":[{{"id":"it_1","name":"物品名","category":"武器/工具/凭证/消耗品","quantity":1,"equipped":true,"description":"简短描述"}}],"currency_name":"银两/铜币/信用点/金币等","currency_amount":15,"talent":"天赋名（具体触发场景检定+10）","skill":{{"name":"技能名","category":"类别","realm":"入门","proficiency":35,"coefficient":2.0,"description":"简短效果"}},{npc_json_hint},"hidden_endings":["候选结局1","候选结局2","候选结局3"],"research_basis":"借鉴的结构一句话"}}]}}"""
 
     try:
         raw = await llm_client.complete(
