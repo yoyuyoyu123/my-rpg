@@ -223,11 +223,22 @@ def build_writer_messages(
         else ("开篇第一章 480–720 字，完整写活入场画面与第一幕交锋。" if turn_no == 0 else "340–540 字，赶路一句带过，重点写眼前人物交锋、心理吐槽与实在收获。")
     )
 
+    solo_scene_note = (
+        "\n【当前独处现场】此刻只有主角一个人，**严禁凭空强塞一个NPC蹦出来搭话**！请专心写主角独自醒来/观察环境/翻找物资或摸索自身能力的沉浸感与内心吐槽！"
+        if not npcs and turn_no == 0 and start_mode != "qa"
+        else ""
+    )
+    brief_override = (
+        f"\n【玩家指定开局设定（最高优先级，必须100%落地写清具体过程）】{custom_brief}"
+        if custom_brief and turn_no == 0
+        else ""
+    )
+
     system_prompt = f"""你是畅销轻小说与网文的金牌执笔作家。请把「本回合已裁定事件」写成**有呼吸感、有对话、有画面、让人想追更**的小说正文（以“你”为主视角，严禁替玩家做决定）。
 {exemplar_block}
 【当前场景】{intent.get('world_name')}｜第{wt.get('day',1)}天 · {wt.get('period','黄昏')} · {wt.get('weather','阴云')}
 【主角】{state.get('name')}（{state.get('identity')}）｜地点：{state.get('location')}｜背包：{inv_text}｜技能：{skills_text}
-【在场NPC】{npc_text}
+【在场NPC】{npc_text}{solo_scene_note}{brief_override}
 {entry_directive}
 {compact_context}
 

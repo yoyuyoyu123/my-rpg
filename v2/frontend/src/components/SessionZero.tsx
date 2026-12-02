@@ -188,8 +188,10 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
           title: '自由问答开局',
           protagonist_name: protagName.trim() || '旅人',
           identity: '刚踏入此界的自由新号（由开局问答决定）',
-          location: entryMode === 'trans' ? '纯白转生空间 · 起点' : `${wName} · 起点`,
-          opening_hook: '一切从简，通过轻松的开局问答决定你想怎么玩。',
+          location: customBrief.trim()
+            ? `${wName} · ${customBrief.trim().slice(0, 16)}`
+            : (entryMode === 'trans' ? '纯白转生空间 · 起点' : `${wName} · 起点`),
+          opening_hook: customBrief.trim() || '一切从简，通过轻松的开局问答决定你想怎么玩。',
           starting_items: [],
           currency_name: '金币',
           currency_amount: 10,
