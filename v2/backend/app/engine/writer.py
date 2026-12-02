@@ -234,9 +234,12 @@ def build_writer_messages(
         else ""
     )
 
+    fsm_ctx = state.get("_fsm_ctx") if isinstance(state.get("_fsm_ctx"), dict) else None
+    fsm_note = f"\n{fsm_ctx['writer_directive']}" if (fsm_ctx and fsm_ctx.get("writer_directive")) else ""
+
     system_prompt = f"""你是畅销轻小说与网文的金牌执笔作家。请把「本回合已裁定事件」写成**有呼吸感、有对话、有画面、让人想追更**的小说正文（以“你”为主视角，严禁替玩家做决定）。
 {exemplar_block}
-【当前场景】{intent.get('world_name')}｜第{wt.get('day',1)}天 · {wt.get('period','黄昏')} · {wt.get('weather','阴云')}
+【当前场景】{intent.get('world_name')}｜第{wt.get('day',1)}天 · {wt.get('period','黄昏')} · {wt.get('weather','阴云')}{fsm_note}
 【主角】{state.get('name')}（{state.get('identity')}）｜地点：{state.get('location')}｜背包：{inv_text}｜技能：{skills_text}
 【在场NPC】{npc_text}{solo_scene_note}{brief_override}
 {entry_directive}

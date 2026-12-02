@@ -189,6 +189,25 @@ def apply_event_mutations(
                 sk["realm"] = str(sp["realm"])[:16]
             deltas.append(f"✦ {name} +{delta}%")
 
+    # 4b. New skills unlocked (from goddess negotiation, gacha, breakthroughs, etc.)
+    for ns in (mutations.get("skills_add") or []):
+        if isinstance(ns, str):
+            ns = {"name": ns}
+        if not isinstance(ns, dict) or not ns.get("name"):
+            continue
+        sname = str(ns["name"]).strip()[:32]
+        if sname and not any(x.get("name") == sname for x in skills):
+            skills.append({
+                "name": sname,
+                "category": str(ns.get("category") or "特长")[:16],
+                "realm": str(ns.get("realm") or "入门")[:16],
+                "proficiency": max(10, min(100, int(ns.get("proficiency") or 35))),
+                "coefficient": float(ns.get("coefficient") or 2.0),
+                "active": True,
+                "description": str(ns.get("description") or "新习得的核心能力")[:100],
+            })
+            deltas.append(f"✦ 习得新技能：{sname}")
+
     # 5. Temporary status tags (like BladeRPG's 肋侧微挫 / 因果扰动)
     tags = s.setdefault("status_tags", [])
     for t in (mutations.get("status_add") or []):
@@ -642,6 +661,10 @@ async def adjudicate_turn(
         pacing_directive = (
             f"\n【紧凑推进与爽点波峰指令】最近已连续 {buildup_streak} 回合偏铺垫，请立刻制造一个**痛快的爽点波峰**（如：主角金手指/技能超规格发力让旁人下巴掉一地、破格获得强力装备或新技能、捡漏发财、傲娇对手吃瘪、或爽快升级/解锁新地图）！慷慨给正反馈，绝不抠门平淡！"
         )
+
+    fsm_ctx = state.get("_fsm_ctx") if isinstance(state.get("_fsm_ctx"), dict) else None
+    if fsm_ctx and fsm_ctx.get("adjudicator_directive"):
+        pacing_directive += "\n" + str(fsm_ctx["adjudicator_directive"])
 
     isekai_trope = str(intent.get("isekai_trope") or "")
     cur_loc = str(state.get("location") or "")

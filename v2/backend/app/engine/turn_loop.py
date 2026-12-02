@@ -8,6 +8,7 @@ from typing import Any, AsyncIterator
 from app.db import dumps, get_conn, loads, utcnow_iso
 from app.engine.adjudicator import adjudicate_turn, apply_event_mutations
 from app.engine.phase2_systems import summarize_chapter
+from app.engine.story_fsm import apply_fsm_post_turn, pre_turn_fsm
 from app.engine.world_sim import apply_world_pulse, pop_due_consequences, tick_living_world
 from app.engine.writer import build_writer_messages, split_narrative_and_options, stream_prose
 
@@ -96,6 +97,19 @@ async def run_turn_stream(
     recent_history = bundle["turns"][-25:]
 
     try:
+        # Deterministic World-Adaptive Story FSM (Phase + PivotBreaker + RewardPity + NpcGate)
+        fsm_ctx = pre_turn_fsm(
+            state=state,
+            intent=intent,
+            npcs=npcs,
+            player_input=player_input,
+            turn_no=next_turn,
+        )
+        state["_fsm_ctx"] = fsm_ctx
+        # Physical Pivot Breaker: cut rejected old turns from short-term context so LLM cannot re-inject them!
+        if fsm_ctx["cut_before_turn"] >= 0:
+            recent_history = [h for h in recent_history if int(h.get("turn_no") or 0) >= fsm_ctx["cut_before_turn"]]
+
         # Layer 0b: Check Delayed Consequence Queue (timed player-caused ripples due this turn!)
         due_ripples = pop_due_consequences(state, next_turn) if next_turn > 0 else []
         if due_ripples:
@@ -135,11 +149,33 @@ async def run_turn_stream(
             elif int(event["check"].get("mark_xp") or 0) > 0:
                 muts["_auto_xp"] = int(muts.get("_auto_xp") or 0) + int(event["check"]["mark_xp"])
 
+        # NpcGateFSM physical enforcement: drop unsolicited brand-new NPC spawns during SOLO_EXPLORE!
+        if not fsm_ctx["allow_new_npc"] and muts.get("npcs_update"):
+            existing_names = {n.get("name") for n in npcs}
+            muts["npcs_update"] = [
+                nu for nu in (muts.get("npcs_update") or [])
+                if isinstance(nu, dict) and nu.get("name") in existing_names
+            ]
+
         # Apply authoritative mutations BEFORE writing prose so writer narrates verified truth
         new_state, new_npcs, new_clocks, deltas = apply_event_mutations(
             state, npcs, clocks, muts, next_turn
         )
         new_state.pop("_due_ripples_now", None)
+        # RewardPityFSM + ProgressionFSM physical enforcement
+        apply_fsm_post_turn(
+            state=new_state,
+            intent=intent,
+            muts=muts,
+            fsm_ctx=fsm_ctx,
+            deltas=deltas,
+            turn_no=next_turn,
+        )
+        new_state["_fsm_ctx"] = fsm_ctx
+        event["fsm_phase"] = fsm_ctx["phase"]
+        event["fsm_phase_label"] = fsm_ctx["phase_label"]
+        if fsm_ctx.get("pivot_triggered"):
+            deltas.append("✂️ 已切换新线（旧线索已熔断）")
         if due_ripples:
             for r in due_ripples:
                 deltas.append(f"⚡ 因果回响：{r.get('effect', '')[:28]}")
@@ -171,6 +207,8 @@ async def run_turn_stream(
         total_ms = int((time.perf_counter() - t_start) * 1000)
 
         full_text = "".join(chunks)
+        new_state.pop("_fsm_ctx", None)
+        state.pop("_fsm_ctx", None)
         narrative, options = split_narrative_and_options(full_text, event.get("suggested_options"), new_state, new_npcs)
         # Determine where options came from for 2.0 Debugger telemetry
         raw_has_opts = ("选项" in full_text[-400:]) or bool(
