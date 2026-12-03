@@ -19,16 +19,14 @@ from app.research_loader import get_world
 STYLE_GUIDES: dict[str, str] = {
     "lightnovel": (
         "【文风：🌸 轻小说 / 日轻异世界】\n"
-        "- 写得像一本让人停不下来的连载轻小说！要有鲜活的贴身内心独白、吐槽与现代常识反差（如《为美好世界献上祝福》《无职转生》《转生史莱姆》般的轻快节奏与情绪起伏）。\n"
-        "- 对话密集、有来有回、语感轻快鲜活，给每个出场人物写出鲜明的性格棱角、反差萌或小毛病，靠对话和微动作演戏，绝不写成干巴巴的事件汇报。\n"
-        "- 善用短段呼吸感与情绪急转（前一句还在心里吐槽，下一句突然帅炸、捡漏或翻车）。\n"
+        "- 写得像轻快灵动的连载轻小说！靠**鲜活密集的对白、角色反差萌/小动作、轻快短句**推动场景，绝不写大段心理分析。\n"
+        "- 主角吐槽点到为止（最多半句或 1 句轻快反差），把舞台留给活生生的世界、NPC 反应与眼前事件。\n"
         "- 严禁 AI 翻译腔和跑团播报腔（禁用“你成功地完成了”“这让你意识到”“空气中弥漫着难以言喻的”等套话）。"
     ),
     "webnovel": (
         "【文风：🔥 网文爽感流】\n"
-        "- 写得像起点/番茄高订连载小说！每段 2–4 句短段呼吸感，动作特写、心理博弈与鲜活台词交错，拒绝干巴巴的文字墙和跑团播报腔。\n"
-        "- 重视侧面衬托与装逼打脸/爽点铺垫：主角亮底牌、大成功或压场时，写出旁观者或对手的错愕、敬畏、嘴硬与小动作反应。\n"
-        "- 回合末留一个具体可抓的眼前钩子（声响、物件异样、人物异动），不写空洞谜语。\n"
+        "- 每段 2–4 句短段呼吸感，动作特写与鲜活台词交错，拒绝干巴巴的文字墙和跑团播报腔。\n"
+        "- 重视侧面衬托与爽点铺垫：主角亮底牌、大成功或压场时，写出旁观者或对手的错愕、敬畏与小动作反应。\n"
         "- 概念转译：若玩家动用脑洞/Meta技能，保留效果但转译为本世界观的自然描写，不出戏。"
     ),
     "theater": (
@@ -233,13 +231,15 @@ def build_writer_messages(
     style_guide_block = STYLE_GUIDES.get(style, STYLE_GUIDES["lightnovel"])
 
     pace_note = (
-        "自由慢游：100% 顺着玩家的步调写，留足轻松日常、人物打趣/暧昧互动与平稳修炼成长的呼吸感，不催进度不赶场。"
-        if pacing_speed == "free"
-        else ("开篇第一章 480–720 字，完整写活入场画面与第一幕交锋。" if turn_no == 0 else "340–540 字，赶路一句带过，重点写眼前人物交锋、心理吐槽与实在收获。")
+        "可长可短、篇幅严格服从当前动作密度（绝不注水凑字数！）："
+        "简单问话/小动作/过渡只写 **100–220 字** 干脆接住就停；"
+        "常规对话/探索/搜刮写 **220–420 字**；"
+        "只有开篇大场面、重大冲突或突破才写到 **420–650 字**，严禁动辄写上千字长篇大论！"
+        + ("（当前为自由慢游，顺着玩家节奏细水长流，不催进度）" if pacing_speed == "free" else "")
     )
 
     solo_scene_note = (
-        "\n【当前独处现场】此刻只有主角一个人，**严禁凭空强塞一个NPC蹦出来搭话**！请专心写主角独自醒来/观察环境/翻找物资或摸索自身能力的沉浸感与内心吐槽！"
+        "\n【当前独处现场】此刻只有主角一个人，**严禁凭空强塞一个NPC蹦出来搭话**！专心写主角独自醒来/观察环境/翻找物资或摸索能力的外部动作与环境细节。"
         if not npcs and turn_no == 0 and start_mode != "qa"
         else ""
     )
@@ -252,7 +252,7 @@ def build_writer_messages(
     fsm_ctx = state.get("_fsm_ctx") if isinstance(state.get("_fsm_ctx"), dict) else None
     fsm_note = f"\n{fsm_ctx['writer_directive']}" if (fsm_ctx and fsm_ctx.get("writer_directive")) else ""
 
-    system_prompt = f"""你是畅销轻小说与网文的金牌执笔作家。请把「本回合已裁定事件」写成**有呼吸感、有对话、有画面、让人想追更**的小说正文（以“你”为主视角，严禁替玩家做决定）。
+    system_prompt = f"""你是畅销轻小说与网文的金牌执笔作家。请把「本回合已裁定事件」写成**干净利落、画面鲜活**的正文，**全文统一用第二人称“你”**（绝不乱切“我”或第三人称“他”），严禁替玩家做决定。
 {style_guide_block}
 {exemplar_block}
 【当前场景】{intent.get('world_name')}｜第{wt.get('day',1)}天 · {wt.get('period','黄昏')} · {wt.get('weather','阴云')}{fsm_note}
@@ -267,8 +267,8 @@ def build_writer_messages(
 - 节拍：{event.get('emotional_beat', '推进')}｜钩子：{event.get('hook_seed', '')}{check_instruction}
 
 【三条写作铁律】
-1. **像小说一样演出来**：用活生生的对话、小动作、环境声色和贴身内心戏讲故事；禁用“你成功地完成了 / 这让你意识到 / 空气中弥漫着难以言喻的”等 AI 播报腔；人物直率鲜活、表里如一（除非本局明确是悬疑/暗黑题材，否则不搞故弄玄虚）。
-2. **字数与节奏**：{pace_note}
+1. **克制主角心理描写（85% 写外部世界）**：主角心里怎么想、纠结什么、值不值得，由玩家自己感受！**严禁替“你”写大段内心分析、自我辩解、心理权衡或“主意打定”**（最多 1 句极短吐槽或感官反应）；把篇幅全留给眼前动作、环境声色与活生生的 NPC 对话！禁用 AI 播报腔。
+2. **弹性字数（可长可短）**：{pace_note}
 3. **结尾选项**：正文结束后空一行，单独写一行 `选项：`，再给 3–4 条编号行动选项（`1 ...` `2 ...` `3 ...`），至少 1 条联动背包物品/技能，至少 1 条带 CRPG 检定标签（如 `[感知]` `[话术]` `[力量]` `[潜行]` `[智识]`）。不要输出 JSON 或状态栏。"""
 
     msgs: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
@@ -380,5 +380,5 @@ async def stream_prose(
     temperature: float | None = None,
 ) -> AsyncIterator[str]:
     temp = max(0.3, min(1.3, float(temperature))) if temperature is not None else 0.82
-    async for chunk in llm_client.stream(messages, provider=provider, model=model, temperature=temp, max_tokens=2000):
+    async for chunk in llm_client.stream(messages, provider=provider, model=model, temperature=temp, max_tokens=1150):
         yield chunk
