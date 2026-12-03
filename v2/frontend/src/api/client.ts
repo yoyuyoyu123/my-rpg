@@ -81,9 +81,10 @@ export async function generateSessionZero(payload: {
   entry_mode: 'native' | 'trans' | 'game';
   start_mode?: 'fresh' | 'preset';
   isekai_trope?: string;
+  rating?: string;
   pace: string;
   provider?: string;
-}): Promise<{ world_name: string; cards: AnchorCard[]; warning?: string }> {
+}): Promise<{ world_name: string; cards: AnchorCard[]; recipe?: Record<string, string>; warning?: string }> {
   const r = await fetch('/api/v2/session-zero', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -100,6 +101,9 @@ export async function createSession(payload: {
   entry_mode: string;
   start_mode?: 'fresh' | 'preset' | 'qa';
   isekai_trope?: string;
+  tone?: string;
+  rating?: string;
+  recipe?: Record<string, string>;
   pace: string;
   narrative_style: NarrativeStyle;
   narrative_structure?: Record<string, string>;

@@ -402,3 +402,37 @@ def test_world_adaptive_story_fsm():
     grim_state["story_fsm"]["turns_since_reward"] = 10
     g5 = pre_turn_fsm(state=grim_state, intent=grim_intent, npcs=[], player_input="在雨夜里调查旧教堂", turn_no=5)
     assert g5["forced_reward"] is None
+
+
+def test_v1_assets_phase1_bridge_and_writer_fix():
+    from app.engine.v1_assets import get_world_expansion, get_world_state_schema, sample_orthogonal_recipe
+    from app.engine.writer import build_writer_messages
+
+    # 1. World-native STATE_SCHEMAS
+    wx = get_world_state_schema("wuxia")
+    assert wx["attrs"] == ["膂力", "悟性", "福缘", "魅力"] and "内力" in wx["res"]
+    coc = get_world_state_schema("horror")
+    assert "理智" in coc["res"]
+
+    # 2. 9-axis orthogonal recipe across ALL 551 works (including manga_form!)
+    rec = sample_orthogonal_recipe(world_id="fantasy", seed_text="test-seed", user_structure={"growth_mode": "凡人流"}, tone="欢乐搞笑")
+    assert rec.get("成长方式") == "凡人流"
+    assert "叙事形式" in rec and len(rec) >= 6
+
+    # 3. 1.0 World identity expansion
+    exp = get_world_expansion("cyber")
+    assert "赛博身份扩展" in exp
+
+    # 4. Writer dead-var bug fixed: STYLE_GUIDES, world_naming, rating, and NPC_KNOWLEDGE_RULE are all injected!
+    msgs = build_writer_messages(
+        intent={"world_id": "fantasy", "world_name": "剑与魔法", "rating": "成熟向", "recipe": rec},
+        state={"name": "艾伦", "identity": "新人", "location": "王都", "inventory": [], "skills": []},
+        npcs=[],
+        event={"event_summary": "测试事件", "world_reactions": "测试反应"},
+        recent_history=[],
+        player_input="环顾四周",
+        style="lightnovel",
+        turn_no=1,
+    )
+    sys_p = msgs[0]["content"]
+    assert "轻小说" in sys_p and "叙事尺度：成熟向" in sys_p and "NPC信息隔离铁律" in sys_p and "命名规矩" in sys_p

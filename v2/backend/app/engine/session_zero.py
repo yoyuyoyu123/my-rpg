@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import json
 import re
+import uuid
 from typing import Any
 
+from app.engine.v1_assets import RATING_DIRECTIVES, TONE_DEFS, get_world_expansion, sample_orthogonal_recipe
 from app.llm import llm_client
 from app.research_loader import get_world, sample_research_inspirations
 
@@ -78,6 +80,7 @@ async def generate_anchor_cards(
     entry_mode: str = "native",
     start_mode: str = "fresh",
     isekai_trope: str = "",
+    rating: str = "",
     pace: str = "medium",
     provider: str | None = None,
     model: str | None = None,
@@ -114,7 +117,21 @@ async def generate_anchor_cards(
     if imap:
         extra_constraints.append("多命名空间身份映射（严禁互换）：" + "｜".join(f"{k}={v}" for k, v in imap.items()))
     if tone.strip():
-        extra_constraints.append(f"指定基调：{tone.strip()}")
+        tdef = TONE_DEFS.get(tone.strip(), "")
+        extra_constraints.append(f"指定基调：{tone.strip()}" + (f"（{tdef}）" if tdef else ""))
+    if rating.strip() and rating.strip() in RATING_DIRECTIVES:
+        extra_constraints.append(RATING_DIRECTIVES[rating.strip()])
+    recipe = sample_orthogonal_recipe(
+        world_id=world_id,
+        seed_text=f"{uuid.uuid4().hex[:8]}|{custom_brief}|{tone}",
+        user_structure=ns,
+        tone=tone,
+    )
+    if recipe:
+        extra_constraints.append("1.0 九轴正交配方（每轴1签绝不打架）：" + "｜".join(f"{k}={v}" for k, v in recipe.items()))
+    expansion = get_world_expansion(world_id, preset_id)
+    if expansion:
+        extra_constraints.append(expansion)
     if ns:
         extra_constraints.append("完整叙事结构：" + "｜".join(f"{ns_labels.get(k, k)}={v}" for k, v in ns.items()))
     if tags:
@@ -235,9 +252,9 @@ async def generate_anchor_cards(
         parsed = _extract_json(raw)
         cards = parsed.get("cards") if isinstance(parsed, dict) else None
         if isinstance(cards, list) and len(cards) >= 1:
-            return {"world_name": display_name, "inspirations": inspirations, "cards": cards[:3], "fallback": False}
+            return {"world_name": display_name, "inspirations": inspirations, "recipe": recipe, "cards": cards[:3], "fallback": False}
         err_msg = "模型未返回完整 JSON，已使用兜底开局卡"
     except Exception as exc:
         err_msg = f"生成开局卡失败（{exc}），已使用兜底开局卡"
 
-    return {"world_name": display_name, "inspirations": inspirations, "cards": _fallback_cards(display_name, entry_mode, custom_brief), "fallback": True, "warning": err_msg}
+    return {"world_name": display_name, "inspirations": inspirations, "recipe": recipe, "cards": _fallback_cards(display_name, entry_mode, custom_brief), "fallback": True, "warning": err_msg}

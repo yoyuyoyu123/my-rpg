@@ -17,6 +17,7 @@ from app.config import V2_STATIC_DIR, settings
 from app.db import dumps, get_conn, init_db, utcnow_iso
 from app.engine.session_zero import generate_anchor_cards
 from app.engine.turn_loop import _load_session_bundle, run_turn_stream
+from app.engine.v1_assets import get_world_state_schema, sample_orthogonal_recipe
 from app.llm import PROVIDERS, get_api_key, llm_client
 from app.research_loader import load_research_works, load_worlds
 from app.routers.campaign_router import router as campaign_router
@@ -125,6 +126,7 @@ class SessionZeroReq(BaseModel):
     entry_mode: str = "native"  # native | trans | game
     start_mode: str = "fresh"  # fresh | preset
     isekai_trope: str = ""  # "" | goddess | summon | world_voice | game_shutdown
+    rating: str = ""  # 清水向 | 普通向 | 成熟向 | 不设限
     pace: str = "medium"
     provider: str | None = None
     model: str | None = None
@@ -137,6 +139,9 @@ class CreateSessionReq(BaseModel):
     entry_mode: str = "native"
     start_mode: str = "fresh"
     isekai_trope: str = ""
+    tone: str = ""
+    rating: str = ""
+    recipe: dict[str, str] = Field(default_factory=dict)
     pace: str = "medium"
     narrative_style: str = "webnovel"
     narrative_structure: dict[str, str] = Field(default_factory=dict)
@@ -189,6 +194,7 @@ def list_worlds() -> list[dict[str, Any]]:
             "skill_label": w["skill_label"],
             "card": w["card"],
             "presets": w["presets"],
+            "schema": get_world_state_schema(w["id"]),
         }
         for w in load_worlds()
     ]
@@ -222,6 +228,7 @@ async def session_zero(req: SessionZeroReq) -> dict[str, Any]:
         entry_mode=req.entry_mode,
         start_mode=req.start_mode,
         isekai_trope=req.isekai_trope,
+        rating=req.rating,
         pace=req.pace,
         provider=req.provider,
         model=req.model,
@@ -242,14 +249,19 @@ def create_session(req: CreateSessionReq) -> dict[str, Any]:
     sid = uuid.uuid4().hex[:16]
     card = req.card or {}
     now = utcnow_iso()
-    currency_name = str(card.get("currency_name") or "货币")
-    currency_amt = max(0, int(card.get("currency_amount") or 15))
+    w_schema = get_world_state_schema(req.world_id)
+    currency_name = str(card.get("currency_name") or w_schema.get("currency") or "货币")
+    currency_amt = max(0, int(card.get("currency_amount") or w_schema.get("currency_amt") or 15))
     skill = card.get("skill")
     skills = [skill] if isinstance(skill, dict) and skill.get("name") else []
     talent = str(card.get("talent") or "").strip()
 
     start_loc = str(card.get("location") or f"{req.world_name}·起点")
-    base_attrs = req.custom_attrs if req.custom_attrs else {"体魄": 3, "灵巧": 3, "心智": 3, "社交": 3}
+    native_attrs = {a: 3 for a in (w_schema.get("attrs") or ["体魄", "灵巧", "心智", "社交"])}
+    base_attrs = req.custom_attrs if req.custom_attrs else native_attrs
+    base_res = dict(w_schema.get("res") or {"生命": 20, "精力": 10})
+    base_caps = dict(base_res)
+    base_res[currency_name] = currency_amt
     state = {
         "name": str(card.get("protagonist_name") or "无名客"),
         "identity": str(card.get("identity") or "初入此界的旅人"),
@@ -263,8 +275,8 @@ def create_session(req: CreateSessionReq) -> dict[str, Any]:
             "bond": "",
             "backstory": "",
         },
-        "resources": {"生命": 20, "精力": 10, currency_name: currency_amt},
-        "resource_caps": {"生命": 20, "精力": 10},
+        "resources": base_res,
+        "resource_caps": base_caps,
         "inventory": card.get("starting_items") or [],
         "skills": skills,
         "talents": [talent] if talent else [],
@@ -279,6 +291,12 @@ def create_session(req: CreateSessionReq) -> dict[str, Any]:
         ],
         "last_check": None,
     }
+    recipe = req.recipe or sample_orthogonal_recipe(
+        world_id=req.world_id,
+        seed_text=f"{sid}|{req.custom_brief}|{card.get('title', '')}",
+        user_structure=req.narrative_structure,
+        tone=req.tone,
+    )
     intent = {
         "world_id": req.world_id,
         "world_name": req.world_name,
@@ -286,6 +304,9 @@ def create_session(req: CreateSessionReq) -> dict[str, Any]:
         "entry_mode": req.entry_mode,
         "start_mode": req.start_mode,
         "isekai_trope": req.isekai_trope,
+        "tone": req.tone,
+        "rating": req.rating,
+        "recipe": recipe,
         "narrative_structure": {k: v for k, v in (req.narrative_structure or {}).items() if v},
         "world_builder": {k: v for k, v in (req.world_builder or {}).items() if v},
         "identity_map": {k: v for k, v in (req.identity_map or {}).items() if v},

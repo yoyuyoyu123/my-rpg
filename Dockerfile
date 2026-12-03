@@ -22,7 +22,7 @@ RUN pip install --no-cache-dir -r backend/requirements.txt
 # Required shared data & research corpus
 COPY data/worlds/catalog.json ./data/worlds/catalog.json
 COPY research/research_db.json research/tag_ontology.json ./research/
-COPY backend/app/domain/world_content.py ./backend/app/domain/world_content.py
+COPY backend/app/domain/world_content.py backend/app/domain/rules.py ./backend/app/domain/
 
 # Wuji 2.0 backend & built frontend static assets
 COPY v2/backend/app ./v2/backend/app

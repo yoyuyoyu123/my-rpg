@@ -10,7 +10,14 @@ interface Props {
   onLoadSession: (id: string) => void;
 }
 
-const TONES = ['随机', '爽快热血', '欢乐搞笑', '温馨日常', '市井烟火', '严肃正剧', '黑色悬疑'];
+const TONES = ['随机', '爽快热血', '欢乐搞笑', '温馨日常', '市井烟火', '荒诞喜剧', '严肃正剧', '冷峻现实', '黑色悬疑'];
+const RATINGS = [
+  { val: '', label: '🎲 默认' },
+  { val: '清水向', label: '🌿 清水向' },
+  { val: '普通向', label: '⚖️ 普通向' },
+  { val: '成熟向', label: '🔥 成熟向' },
+  { val: '不设限', label: '🔓 不设限' },
+];
 
 const STRUCTURE_AXES: Array<{ key: string; label: string; transOnly?: boolean; options: string[] }> = [
   { key: 'skeleton', label: '主线方向', options: ['随机', '无主线强调', '冒险探索', '经营生活', '争锋上位', '恩怨情仇', '悬疑真相'] },
@@ -41,6 +48,8 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
   const [customName, setCustomName] = useState('');
   const [protagName, setProtagName] = useState('');
   const [tone, setTone] = useState('');
+  const [rating, setRating] = useState('');
+  const [recipe, setRecipe] = useState<Record<string, string>>({});
   const [openingMode, setOpeningMode] = useState('');
   const [structure, setStructure] = useState<Record<string, string>>({});
   const [worldBuilder, setWorldBuilder] = useState<Record<string, string>>({});
@@ -71,6 +80,11 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
   }, []);
 
   const currentWorld = useMemo(() => worlds.find((w) => w.id === worldId), [worlds, worldId]);
+
+  useEffect(() => {
+    const attrs = currentWorld?.schema?.attrs || ['体魄', '灵巧', '心智', '社交'];
+    setCustomAttrs(Object.fromEntries(attrs.map((a) => [a, 3])));
+  }, [worldId, currentWorld?.id]);
 
   const filteredTags = useMemo(() => {
     const q = tagSearch.trim().toLowerCase();
@@ -120,9 +134,11 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
         entry_mode: entryMode,
         start_mode: startMode,
         isekai_trope: entryMode === 'native' ? '' : isekaiTrope,
+        rating,
         pace,
       });
       setCards(res.cards);
+      setRecipe(res.recipe || {});
       setResolvedWorldName(res.world_name);
       if (res.warning) setError(res.warning);
     } catch (e) {
@@ -143,6 +159,9 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
         entry_mode: entryMode,
         start_mode: startMode,
         isekai_trope: entryMode === 'native' ? '' : isekaiTrope,
+        tone,
+        rating,
+        recipe,
         pace,
         narrative_style: narrativeStyle,
         narrative_structure: structure,
@@ -174,6 +193,8 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
         entry_mode: entryMode,
         start_mode: 'qa',
         isekai_trope: entryMode === 'native' ? '' : isekaiTrope,
+        tone,
+        rating,
         pace,
         narrative_style: narrativeStyle,
         narrative_structure: structure,
@@ -303,6 +324,12 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
         {([['fresh', '🌱 白板新号（从零成长）'], ['preset', '🎭 预设身份（自带处境）']] as const).map(([val, label]) => (
           <button key={val} type="button" className={`btn ${startMode === val ? 'primary' : ''}`} onClick={() => setStartMode(val)}>
             {label}
+          </button>
+        ))}
+        <span style={{ fontSize: 12, color: 'var(--dm)', marginLeft: 8 }}>叙事尺度：</span>
+        {RATINGS.map((r) => (
+          <button key={r.val || 'def'} type="button" className={`btn ${rating === r.val ? 'primary' : ''}`} onClick={() => setRating(r.val)}>
+            {r.label}
           </button>
         ))}
       </div>

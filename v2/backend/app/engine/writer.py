@@ -11,6 +11,7 @@ from typing import Any, AsyncIterator
 from app.engine.crpg_systems import build_payoff_directive, compute_equipment_bonuses
 from app.engine.rulesets import get_ruleset
 from app.engine.style_library import pick_style_exemplar
+from app.engine.v1_assets import NPC_KNOWLEDGE_RULE, RATING_DIRECTIVES
 from app.llm import llm_client
 from app.research_loader import get_world
 
@@ -201,7 +202,15 @@ def build_writer_messages(
             + f"示范片段：\n{exemplar['sample']}\n"
         )
 
+    rating_key = str(intent.get("rating") or "").strip()
+    rating_line = RATING_DIRECTIVES.get(rating_key, "")
+    recipe = intent.get("recipe") or {}
+    recipe_line = "｜".join(f"{k}:{v}" for k, v in recipe.items() if v) if isinstance(recipe, dict) else ""
+
     optional_notes = [
+        f"世界特色：{world_flavor}" if world_flavor else "",
+        f"命名规矩（新地名/人名严格照此，西式世界禁出中式村镇名）：{world_naming}" if world_naming else "",
+        f"本局9轴正交配方：{recipe_line}" if recipe_line else "",
         f"世界现状：{world_premise}" if world_premise else "",
         f"当前目标：{clear_goal}" if clear_goal else "",
         f"自定义设定：{custom_brief}" if custom_brief else "",
@@ -214,8 +223,11 @@ def build_writer_messages(
         f"触发世界书：{'；'.join(triggered_lore)}" if triggered_lore else "",
         f"世人称呼：{epithet}" if epithet else "",
         f"世界大势：{'｜'.join(x for x in (w_events_text, w_news_text) if x)}" if (w_events_text or w_news_text) else "",
+        rating_line,
+        NPC_KNOWLEDGE_RULE,
     ]
     compact_context = "\n".join(x for x in optional_notes if x)
+    style_guide_block = STYLE_GUIDES.get(style, STYLE_GUIDES["lightnovel"])
 
     pace_note = (
         "自由慢游：100% 顺着玩家的步调写，留足轻松日常、人物打趣/暧昧互动与平稳修炼成长的呼吸感，不催进度不赶场。"
@@ -238,6 +250,7 @@ def build_writer_messages(
     fsm_note = f"\n{fsm_ctx['writer_directive']}" if (fsm_ctx and fsm_ctx.get("writer_directive")) else ""
 
     system_prompt = f"""你是畅销轻小说与网文的金牌执笔作家。请把「本回合已裁定事件」写成**有呼吸感、有对话、有画面、让人想追更**的小说正文（以“你”为主视角，严禁替玩家做决定）。
+{style_guide_block}
 {exemplar_block}
 【当前场景】{intent.get('world_name')}｜第{wt.get('day',1)}天 · {wt.get('period','黄昏')} · {wt.get('weather','阴云')}{fsm_note}
 【主角】{state.get('name')}（{state.get('identity')}）｜地点：{state.get('location')}｜背包：{inv_text}｜技能：{skills_text}
