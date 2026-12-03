@@ -162,7 +162,7 @@ async def run_turn_stream(
             state, npcs, clocks, muts, next_turn
         )
         new_state.pop("_due_ripples_now", None)
-        # RewardPityFSM + ProgressionFSM physical enforcement
+        # RewardPityFSM + Potential P(t) + Tension PID + Jaccard Anti-Repeat
         apply_fsm_post_turn(
             state=new_state,
             intent=intent,
@@ -170,6 +170,8 @@ async def run_turn_stream(
             fsm_ctx=fsm_ctx,
             deltas=deltas,
             turn_no=next_turn,
+            event_summary=str(event.get("event_summary") or ""),
+            emotional_beat=str(event.get("emotional_beat") or ""),
         )
         new_state["_fsm_ctx"] = fsm_ctx
         event["fsm_phase"] = fsm_ctx["phase"]

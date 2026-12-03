@@ -433,6 +433,12 @@ export interface GameState {
     solo_turns_target: number;
     turns_since_reward: number;
     pity_threshold: number;
+    potential?: number;
+    release_threshold?: number;
+    tension?: number;
+    beat_mode?: 'scene' | 'sequel';
+    narration_duration?: 'scene' | 'summary' | 'ellipsis';
+    repeat_streak?: number;
     gacha_pity: number;
     gacha_pulls: number;
     rank_index: number;

@@ -11,7 +11,43 @@ deterministic Python state machines that automatically adapt to any world/genre:
 from __future__ import annotations
 
 import random
+import re
 from typing import Any
+
+PURPOSE_REPEAT_RATIO = 0.45  # Calibrated from 1.0 story_planner.py (positive >= 0.567 vs negative <= 0.139)
+
+ELLIPSIS_KEYWORDS = (
+    "快进", "跳过这几天", "跳过这段", "直接到明天", "睡到天亮", "一觉睡到",
+    "闭关一周", "闭关一个月", "过了几天", "直接快进", "次日",
+)
+SUMMARY_KEYWORDS = (
+    "赶路去", "走去", "返回", "回到", "一路前往", "路上无事", "例行", "照常去",
+)
+
+
+def _bigrams(text: str) -> set[str]:
+    s = re.sub(r"[\s，。、；：,.;:「」【】()（）!?！？—\-]", "", str(text or ""))
+    return {s[i : i + 2] for i in range(len(s) - 1)}
+
+
+def bigram_jaccard(a: str, b: str) -> float:
+    """1.0-calibrated Chinese character 2-gram Jaccard overlap in [0.0, 1.0]."""
+    ga, gb = _bigrams(a), _bigrams(b)
+    if not ga or not gb:
+        return 0.0
+    return len(ga & gb) / len(ga | gb)
+
+
+def infer_genette_duration(player_input: str, has_active_encounter: bool) -> str:
+    """Genette 3-tier narrative duration: 'ellipsis' (skip) | 'summary' (compress) | 'scene' (full)."""
+    if has_active_encounter:
+        return "scene"
+    text = str(player_input or "").strip()
+    if any(k in text for k in ELLIPSIS_KEYWORDS):
+        return "ellipsis"
+    if len(text) <= 28 and any(k in text for k in SUMMARY_KEYWORDS):
+        return "summary"
+    return "scene"
 
 PIVOT_KEYWORDS = (
     "不管了", "谁在乎", "懒得管", "不理", "无视", "跳过", "算了",
@@ -51,6 +87,9 @@ def detect_campaign_profile(intent: dict[str, Any], state: dict[str, Any]) -> di
             "id": "hardcore_grim",
             "label": "硬核写实/悬疑",
             "pity_threshold": 0,  # 0 = disabled! Never force-drop shiny loot in horror/realistic runs
+            "release_threshold": 9.9,  # Disabled
+            "tension_low": 0.45,
+            "tension_high": 0.80,
             "auto_loot": False,
             "allow_mystery": True,
         }
@@ -59,6 +98,9 @@ def detect_campaign_profile(intent: dict[str, Any], state: dict[str, Any]) -> di
             "id": "power_fantasy",
             "label": "爽文/外挂成长",
             "pity_threshold": 2,
+            "release_threshold": 0.55,
+            "tension_low": 0.35,
+            "tension_high": 0.68,
             "auto_loot": True,
             "allow_mystery": False,
         }
@@ -67,6 +109,9 @@ def detect_campaign_profile(intent: dict[str, Any], state: dict[str, Any]) -> di
             "id": "cozy_slice",
             "label": "轻松/温馨日常",
             "pity_threshold": 3,
+            "release_threshold": 0.68,
+            "tension_low": 0.10,
+            "tension_high": 0.35,
             "auto_loot": False,
             "allow_mystery": False,
         }
@@ -75,6 +120,9 @@ def detect_campaign_profile(intent: dict[str, Any], state: dict[str, Any]) -> di
             "id": "steady_growth",
             "label": "平稳扎实升级",
             "pity_threshold": 3,
+            "release_threshold": 0.78,  # Longer buildup -> bigger breakthrough (我吃西红柿式)
+            "tension_low": 0.22,
+            "tension_high": 0.55,
             "auto_loot": False,
             "allow_mystery": False,
         }
@@ -82,6 +130,9 @@ def detect_campaign_profile(intent: dict[str, Any], state: dict[str, Any]) -> di
         "id": "balanced_adventure",
         "label": "标准自由冒险",
         "pity_threshold": 4,
+        "release_threshold": 0.72,
+        "tension_low": 0.28,
+        "tension_high": 0.62,
         "auto_loot": True,
         "allow_mystery": False,
     }
@@ -265,6 +316,15 @@ def ensure_story_fsm(state: dict[str, Any], intent: dict[str, Any], npcs: list[d
             "solo_turns_target": 2 if (start_mode == "fresh" and trope not in ("goddess", "summon")) else 0,
             "turns_since_reward": 0,
             "pity_threshold": profile["pity_threshold"],
+            "potential": 0.15,  # Continuous Payoff Potential Energy P(t) in [0.0, 1.0]
+            "release_threshold": profile["release_threshold"],
+            "tension": round((profile["tension_low"] + profile["tension_high"]) / 2.0, 2),
+            "tension_low": profile["tension_low"],
+            "tension_high": profile["tension_high"],
+            "beat_mode": "scene",  # 'scene' (action/progress) <-> 'sequel' (breather/daily/bonding)
+            "narration_duration": "scene",  # Genette: 'scene' | 'summary' | 'ellipsis'
+            "recent_summaries": [],
+            "repeat_streak": 0,
             "gacha_pity": 0,
             "gacha_pulls": 0,
             "rank_index": 0,
@@ -282,6 +342,15 @@ def ensure_story_fsm(state: dict[str, Any], intent: dict[str, Any], npcs: list[d
         fsm["profile_label"] = profile["label"]
         fsm["auto_loot"] = profile["auto_loot"]
         fsm["pity_threshold"] = profile["pity_threshold"]
+        fsm["release_threshold"] = profile["release_threshold"]
+        fsm["tension_low"] = profile["tension_low"]
+        fsm["tension_high"] = profile["tension_high"]
+        fsm.setdefault("potential", 0.15)
+        fsm.setdefault("tension", round((profile["tension_low"] + profile["tension_high"]) / 2.0, 2))
+        fsm.setdefault("beat_mode", "scene")
+        fsm.setdefault("narration_duration", "scene")
+        fsm.setdefault("recent_summaries", [])
+        fsm.setdefault("repeat_streak", 0)
         fsm["phase_label"] = labels.get(fsm["phase"], fsm["phase"])
         idx = max(0, min(len(ladder) - 1, int(fsm.get("rank_index") or 0)))
         fsm["rank_label"] = ladder[idx]
@@ -344,24 +413,38 @@ def pre_turn_fsm(
         phase == "PROLOGUE_ARRIVAL" and int(fsm.get("solo_turns_target") or 0) > 0 and not npcs
     )
 
-    # 3. RewardPityFSM — deterministic reward / gacha / cultivation trigger!
+    # 3. Continuous Potential Energy P(t), Tension PID E(t), Scene/Sequel & Genette Duration!
     forced_reward: dict[str, Any] | None = None
     explicit_system = any(k in text for k in SYSTEM_TRIGGER_KEYWORDS)
     explicit_cultivate = any(k in text for k in CULTIVATE_KEYWORDS)
+    has_enc = bool((state.get("encounter") or {}).get("active"))
+    duration = infer_genette_duration(text, has_enc)
+    fsm["narration_duration"] = duration
+
     res = state.get("resources") or {}
-    currency_key = next((k for k in res.keys() if k not in ("生命", "精力", "理智", "HP", "MP", "SAN")), "金币")
+    currency_key = next((k for k in res.keys() if k not in ("生命", "精力", "理智", "HP", "MP", "SAN", "气血", "内力", "灵力", "魔力", "神经值", "体力")), "金币")
+
+    potential = float(fsm.get("potential") or 0.15)
+    release_th = float(fsm.get("release_threshold") or 0.72)
+    tension = float(fsm.get("tension") or 0.35)
+    t_low = float(fsm.get("tension_low") or 0.25)
+    t_high = float(fsm.get("tension_high") or 0.62)
 
     if turn_no > 0:
-        since = int(fsm.get("turns_since_reward") or 0)
-        pity_th = int(fsm.get("pity_threshold") or 0)  # 0 means disabled (e.g. hardcore_grim / horror / realistic)
-        allow_pity = pity_th > 0 and since >= pity_th
-        if explicit_system or allow_pity or (explicit_cultivate and fsm["cheat_type"] == "cultivation"):
+        # Potential builds naturally with effort, cultivation, exploration, or system triggers
+        delta_p = 0.35 if explicit_system else (0.22 if explicit_cultivate else 0.16)
+        potential = min(1.0, round(potential + delta_p, 2))
+        fsm["potential"] = potential
+
+        # Release payoff naturally ONLY when P(t) crosses profile's release threshold (or explicit gacha/system)
+        can_release = release_th <= 1.0 and potential >= release_th
+        if explicit_system or can_release:
             pity = int(fsm.get("gacha_pity") or 0) + 1
-            roll = random.randint(1, 100)
-            if pity >= 4 or roll >= 82 or (explicit_system and int(fsm.get("gacha_pulls") or 0) == 0):
-                rarity = "SSR" if (roll >= 85 or pity >= 4) else "SR"
+            roll = random.randint(1, 100) + int((potential - 0.5) * 35)  # Higher buildup -> better breakthrough!
+            if pity >= 4 or roll >= 85 or (explicit_system and int(fsm.get("gacha_pulls") or 0) == 0):
+                rarity = "SSR" if (roll >= 88 or pity >= 4) else "SR"
                 fsm["gacha_pity"] = 0
-            elif roll >= 45:
+            elif roll >= 48:
                 rarity = "SR"
                 fsm["gacha_pity"] = pity
             else:
@@ -370,19 +453,39 @@ def pre_turn_fsm(
             if explicit_system:
                 fsm["gacha_pulls"] = int(fsm.get("gacha_pulls") or 0) + 1
             eff_cheat = "gacha" if explicit_system else ("cultivation" if explicit_cultivate else fsm["cheat_type"])
-            # Non-auto-loot profiles (steady_growth / cozy_slice) only grant XP/currency/inspiration, never random SSR weapons
             if not fsm.get("auto_loot") and not explicit_system and eff_cheat == "gacha":
                 eff_cheat = "cultivation"
             forced_reward = _adaptive_reward_seed(fsm["archetype"], eff_cheat, rarity, currency_key)
             if not fsm.get("auto_loot") and not explicit_system:
                 forced_reward.pop("item", None)
 
-    # 4. Build concise, deterministic directives for Adjudicator & Writer
-    adj_lines = [
-        f"【后台状态机锁定】当前阶段：`{fsm['phase_label']}`（{phase}）｜当前阶位：`{fsm['rank_label']}`｜允许新NPC登场：`{'是' if fsm['allow_new_npc'] else '否（代码已强制拦截）'}`"
-    ]
-    writer_lines = [f"【当前阶段】{fsm['phase_label']}｜阶位：{fsm['rank_label']}"]
+    # Tension PID error E(t): zero intervention inside [t_low, t_high]!
+    t_mid = (t_low + t_high) / 2.0
+    tension_error = round(t_mid - tension, 2)
+    beat_mode = str(fsm.get("beat_mode") or "scene")
+    if tension > t_high:
+        beat_mode = "sequel"  # Too tense -> breathe, digest, chat, daily life
+    elif has_enc or explicit_system or forced_reward:
+        beat_mode = "scene"
+    fsm["beat_mode"] = beat_mode
 
+    # 4. Build concise, deterministic directives for Adjudicator & Writer
+    repeat_streak = int(fsm.get("repeat_streak") or 0)
+    adj_lines = [
+        f"【后台数学状态机】阶段：`{fsm['phase_label']}`｜阶位：`{fsm['rank_label']}`｜节拍：`{'Scene行动场' if beat_mode == 'scene' else 'Sequel日常消化场'}`｜蓄力势能P={potential:.2f}｜允许新NPC：`{'是' if fsm['allow_new_npc'] else '否（代码已拦截）'}`"
+    ]
+    writer_lines = [f"【阶段与节拍】{fsm['phase_label']} · {fsm['rank_label']} · {'行动场' if beat_mode == 'scene' else '日常消化/互动续场'}"]
+
+    if duration == "ellipsis":
+        adj_lines.append("【热奈特时距：省略 (ellipsis)】玩家要求直接跨过这段时间！干脆跳到目标时间点并结算合理变化，不要写中间流水账。")
+        writer_lines.append("【时距：省略】用 1–2 句干脆跨过等待/赶路时间，直接切入抵达或次日的新画面！")
+    elif duration == "summary":
+        adj_lines.append("【热奈特时距：略写 (summary)】无冲突过渡/赶路，压缩成 1–2 段直接抵达目的地。")
+        writer_lines.append("【时距：略写】把赶路/过渡压缩成 1–2 句，重点写抵达后的新鲜画面与互动。")
+    if beat_mode == "sequel" and not forced_reward:
+        writer_lines.append("【Sequel 喘息续场】刚经历波澜，本回合放慢镜头：写消化收获、人物轻松打趣/暧昧日常或平稳修炼，不硬塞新危机。")
+    if repeat_streak >= 1:
+        adj_lines.append(f"【防原地打转提醒（Jaccard≥{PURPOSE_REPEAT_RATIO}，连续{repeat_streak}次）】前几回合事件高度重复！本回合必须把当前目标直接结算推进或换新场景/新人物，严禁换皮重复同一段！")
     if not fsm["allow_new_npc"]:
         adj_lines.append("【独行探索期锁死】本回合禁止刷出新NPC！聚焦主角独自探索环境、摸索外挂或获得第一波实打实收获。")
         writer_lines.append("本回合处于独自探索期，不要凭空蹦出陌生路人NPC打断主角。")
@@ -390,8 +493,8 @@ def pre_turn_fsm(
         adj_lines.append("【玩家已触发硬熔断转向】前序被拒线索已被后台物理清除！严禁再提刚才被拒的旧线索/旧神秘人，100% 顺着玩家此刻的新方向推进！")
         writer_lines.append("玩家已果断翻篇，彻底放下刚才无聊的旧线索，干脆利落写眼下新的爽快进展！")
     if forced_reward:
-        adj_lines.append(f"【后台保底出货已触发】引擎已为本回合锁定实质收获：{forced_reward['label']}！请把这次实打实的收获/出金/突破写成核心事件！")
-        writer_lines.append(f"【本回合必写爽点收获】{forced_reward['label']} —— 写出出货/精进时的惊喜感与实打实变强！")
+        adj_lines.append(f"【势能释放·实质收获】蓄力势能已达标（P={potential:.2f}），本回合兑现：{forced_reward['label']}！请把这次水到渠成的突破/出货写成高光！")
+        writer_lines.append(f"【势能兑现】{forced_reward['label']} —— 写出积累后水到渠成的惊喜与变强爽感！")
 
     return {
         "fsm": fsm,
@@ -401,6 +504,11 @@ def pre_turn_fsm(
         "pivot_triggered": pivot_triggered,
         "cut_before_turn": int(fsm.get("cut_before_turn") or -1),
         "forced_reward": forced_reward,
+        "narration_duration": duration,
+        "beat_mode": beat_mode,
+        "potential": potential,
+        "tension": tension,
+        "tension_error": tension_error,
         "adjudicator_directive": "\n".join(adj_lines),
         "writer_directive": "\n".join(writer_lines),
     }
@@ -414,8 +522,10 @@ def apply_fsm_post_turn(
     fsm_ctx: dict[str, Any],
     deltas: list[str],
     turn_no: int,
+    event_summary: str = "",
+    emotional_beat: str = "",
 ) -> None:
-    """Deterministic post-turn state updates: enforces NPC gate, injects guaranteed reward, advances rank ladder."""
+    """Deterministic post-turn updates: reward release, Potential P(t) & Tension T(t), Scene/Sequel & Jaccard anti-repeat."""
     fsm = ensure_story_fsm(state, intent, [])
 
     # 1. Inject deterministic forced reward into state if adjudicator was stingy!
@@ -423,7 +533,7 @@ def apply_fsm_post_turn(
     got_real_reward = bool(muts.get("items_add") or muts.get("skills_add"))
     if not got_real_reward:
         for k, v in (muts.get("resource_delta") or {}).items():
-            if k not in ("生命", "精力", "理智") and isinstance(v, (int, float)) and v > 0:
+            if k not in ("生命", "精力", "理智", "气血", "内力", "灵力", "魔力", "神经值", "体力") and isinstance(v, (int, float)) and v > 0:
                 got_real_reward = True
                 break
 
@@ -446,12 +556,38 @@ def apply_fsm_post_turn(
             deltas.append(f"★ 感悟/经验 +{forced['xp_bonus']}")
         got_real_reward = True
 
+    # 2. Update Potential P(t), Tension T(t), and Scene <-> Sequel breathing state!
+    tension = float(fsm.get("tension") or 0.35)
+    has_enc = bool((state.get("encounter") or {}).get("active"))
     if got_real_reward:
         fsm["turns_since_reward"] = 0
+        fsm["potential"] = 0.08  # Energy released -> enter comfortable Sequel breather!
+        fsm["beat_mode"] = "sequel"
+        tension = max(0.08, round(tension - 0.14, 2))
     elif turn_no > 0:
         fsm["turns_since_reward"] = int(fsm.get("turns_since_reward") or 0) + 1
+        if has_enc or any(k in emotional_beat for k in ("爆发", "冲突", "危机", "战斗")):
+            tension = min(0.95, round(tension + 0.18, 2))
+            fsm["beat_mode"] = "scene"
+        elif fsm.get("beat_mode") == "sequel":
+            tension = max(0.08, round(tension - 0.10, 2))
+            fsm["beat_mode"] = "scene"  # Sequel breathed -> ready for next Scene when player acts
+        else:
+            tension = max(0.10, min(0.90, round(tension + 0.04, 2)))
+    fsm["tension"] = tension
 
-    # 2. World-adaptive Rank / Realm Ladder progression (deterministic from Level & XP)
+    # 3. 1.0 Character-Bigram Jaccard anti-repeat tracking (last 8 summaries)
+    if turn_no > 0 and event_summary.strip():
+        recent = list(fsm.get("recent_summaries") or [])
+        max_ov = max((bigram_jaccard(event_summary, prev) for prev in recent[-6:]), default=0.0)
+        if max_ov >= PURPOSE_REPEAT_RATIO:
+            fsm["repeat_streak"] = int(fsm.get("repeat_streak") or 0) + 1
+        else:
+            fsm["repeat_streak"] = 0
+        recent.append(event_summary.strip()[:120])
+        fsm["recent_summaries"] = recent[-8:]
+
+    # 4. World-adaptive Rank / Realm Ladder progression (deterministic from Level & XP)
     ladder = _world_rank_ladder(fsm["archetype"], str(fsm.get("profile_id") or ""))
     lvl = max(1, int(state.get("level") or 1))
     xp = max(0, int(state.get("xp") or 0))

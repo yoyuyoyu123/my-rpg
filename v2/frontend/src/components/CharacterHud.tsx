@@ -89,10 +89,14 @@ export const CharacterHud: React.FC<Props> = ({
               <span style={{ color: 'var(--dm)' }}>{state.story_fsm.phase_label}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--dm)', fontSize: 10 }}>
-              <span>{state.story_fsm.allow_new_npc ? '🟢 NPC自由互动' : '🔒 独行探索保护期'}</span>
               <span>
-                {state.story_fsm.pity_threshold > 0
-                  ? `🎁 收获充能 ${state.story_fsm.turns_since_reward}/${state.story_fsm.pity_threshold}`
+                {state.story_fsm.allow_new_npc
+                  ? (state.story_fsm.beat_mode === 'sequel' ? '☕ 日常/消化续场' : '🎬 行动推进场')
+                  : '🔒 独行探索保护期'}
+              </span>
+              <span>
+                {(state.story_fsm.release_threshold ?? 1) <= 1.0
+                  ? `⚡ 蓄力势能 ${Math.round((state.story_fsm.potential ?? 0) * 100)}%`
                   : `🎭 ${state.story_fsm.profile_label || '写实硬核模式'}`}
               </span>
             </div>

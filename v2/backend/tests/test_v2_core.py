@@ -436,3 +436,28 @@ def test_v1_assets_phase1_bridge_and_writer_fix():
     )
     sys_p = msgs[0]["content"]
     assert "轻小说" in sys_p and "叙事尺度：成熟向" in sys_p and "NPC信息隔离铁律" in sys_p and "命名规矩" in sys_p
+
+
+def test_phase2_potential_tension_genette_and_jaccard():
+    from app.engine.story_fsm import apply_fsm_post_turn, bigram_jaccard, infer_genette_duration, pre_turn_fsm
+
+    # 1. Genette 3-tier duration
+    assert infer_genette_duration("我决定直接快进睡到天亮", False) == "ellipsis"
+    assert infer_genette_duration("一路赶路去铁锈镇", False) == "summary"
+    assert infer_genette_duration("拔剑迎击冲过来的野猪王", True) == "scene"
+
+    # 2. 1.0 Character-bigram Jaccard anti-repeat (>= 0.45 triggers repeat_streak)
+    assert bigram_jaccard("在垃圾堆里撬开废铁壳发现三号仓标签", "继续在垃圾堆里撬开废铁壳看到三号仓标签") >= 0.45
+    assert bigram_jaccard("在垃圾堆里撬开废铁壳", "走进王都酒馆点了一杯麦酒") < 0.2
+
+    # 3. Steady growth (我吃西红柿式) accumulates Potential P(t) smoothly before releasing into Sequel!
+    intent = {"world_id": "xianxia", "world_name": "仙侠修真", "selected_tags": ["稳健发育", "凡人稳步积累"]}
+    st = {"resources": {"气血": 20, "灵石": 15}, "inventory": [], "skills": [], "talents": []}
+    pre_turn_fsm(state=st, intent=intent, npcs=[], player_input="开始", turn_no=0)
+    # Turn 1 cultivation builds P(t) without forcing premature drop (threshold 0.78)
+    c1 = pre_turn_fsm(state=st, intent=intent, npcs=[], player_input="打坐修炼吐纳灵气", turn_no=1)
+    assert c1["forced_reward"] is None and c1["potential"] > 0.3
+    apply_fsm_post_turn(state=st, intent=intent, muts={}, fsm_ctx=c1, deltas=[], turn_no=1, event_summary="在静室打坐吐纳灵气稳固基础")
+    # Repeating the exact same event summary increments repeat_streak!
+    apply_fsm_post_turn(state=st, intent=intent, muts={}, fsm_ctx=c1, deltas=[], turn_no=2, event_summary="继续在静室打坐吐纳灵气稳固基础")
+    assert st["story_fsm"]["repeat_streak"] >= 1
