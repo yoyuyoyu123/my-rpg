@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { createSession, fetchBlueprints, fetchOntology, generateRandomName, generateSessionZero, importCampaignModule, type OntologyCategory, type WebnovelBlueprintSummary } from '../api/client';
+import { createCustomBlueprint, createSession, deleteCustomBlueprint, fetchBlueprints, fetchOntology, generateRandomName, generateSessionZero, importCampaignModule, type OntologyCategory, type WebnovelBlueprintSummary } from '../api/client';
 import type { AnchorCard, NarrativeStyle, SessionBundle, WorldMeta } from '../types/game';
 
 interface Props {
@@ -64,6 +64,15 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
   const [crossingMode, setCrossingMode] = useState<'detailed' | 'fast'>('detailed');
   const [blueprintId, setBlueprintId] = useState<string>('');
   const [blueprints, setBlueprints] = useState<WebnovelBlueprintSummary[]>([]);
+  const [bpCat, setBpCat] = useState<string>('');
+  const [bpSearch, setBpSearch] = useState<string>('');
+  const [showNewBp, setShowNewBp] = useState(false);
+  const [newBpName, setNewBpName] = useState('');
+  const [newBpRefs, setNewBpRefs] = useState('');
+  const [newBpBuildup, setNewBpBuildup] = useState('');
+  const [newBpObstacle, setNewBpObstacle] = useState('');
+  const [newBpPayoff, setNewBpPayoff] = useState('');
+  const [newBpUpgrade, setNewBpUpgrade] = useState('');
   const [pace, setPace] = useState<'short' | 'medium' | 'long'>('medium');
 
   const [ontology, setOntology] = useState<OntologyCategory[]>([]);
@@ -447,25 +456,136 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
         </>
       )}
 
-      {blueprints.length > 0 && (
-        <div className="sz-row">
-          <span style={{ fontSize: 12, color: 'var(--g)' }}>📖 网文结构蓝图（发育→遇阻→破局→换图）：</span>
-          <button type="button" className={`btn ${blueprintId === '' ? 'primary' : ''}`} onClick={() => setBlueprintId('')}>
-            🎲 自动匹配
-          </button>
-          {blueprints.map((bp) => (
-            <button
-              key={bp.id}
-              type="button"
-              title={`${bp.references.join(' / ')}：${bp.summary}`}
-              className={`btn ${blueprintId === bp.id ? 'primary' : ''}`}
-              onClick={() => setBlueprintId(bp.id)}
-            >
-              {bp.icon} {bp.name}
-            </button>
-          ))}
-        </div>
-      )}
+      {blueprints.length > 0 && (() => {
+        const cats = Array.from(new Set(blueprints.map((b) => b.category || '通用经典')));
+        const qLow = bpSearch.trim().toLowerCase();
+        const visibleBps = blueprints.filter((b) => {
+          if (bpCat && (b.category || '通用经典') !== bpCat) return false;
+          if (qLow) {
+            const hay = `${b.name} ${b.category || ''} ${b.summary} ${(b.references || []).join(' ')}`.toLowerCase();
+            if (!hay.includes(qLow)) return false;
+          }
+          return true;
+        });
+        const activeBp = blueprints.find((b) => b.id === blueprintId);
+        return (
+          <div className="hud-box" style={{ marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--g)' }}>
+                📖 网文蓝图数据库（已收录 {blueprints.length} 套中日经典套路 · 自动关联 551 部作品库）
+              </span>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <input
+                  className="sz-input"
+                  style={{ maxWidth: 180, padding: '4px 8px', fontSize: 12 }}
+                  placeholder="搜书名/套路（如：诡秘、无限）"
+                  value={bpSearch}
+                  onChange={(e) => setBpSearch(e.target.value)}
+                />
+                <button type="button" className="btn" onClick={() => setShowNewBp((v) => !v)}>
+                  {showNewBp ? '收起新建' : '＋ 新建蓝图'}
+                </button>
+              </div>
+            </div>
+            <div className="sz-row" style={{ marginBottom: 8 }}>
+              <button type="button" className={`btn ${bpCat === '' ? 'primary' : ''}`} onClick={() => setBpCat('')}>
+                全部 ({blueprints.length})
+              </button>
+              {cats.map((c) => (
+                <button key={c} type="button" className={`btn ${bpCat === c ? 'primary' : ''}`} onClick={() => setBpCat(c)}>
+                  {c}
+                </button>
+              ))}
+            </div>
+            <div className="sz-row" style={{ marginBottom: activeBp || showNewBp ? 8 : 0 }}>
+              <button type="button" className={`btn ${blueprintId === '' ? 'primary' : ''}`} onClick={() => setBlueprintId('')}>
+                🎲 自动匹配
+              </button>
+              {visibleBps.map((bp) => (
+                <button
+                  key={bp.id}
+                  type="button"
+                  title={`${bp.references.join(' / ')}：${bp.summary}`}
+                  className={`btn ${blueprintId === bp.id ? 'primary' : ''}`}
+                  onClick={() => setBlueprintId(bp.id)}
+                >
+                  {bp.icon} {bp.name}
+                  {!bp.builtin && (
+                    <span
+                      style={{ marginLeft: 6, opacity: 0.7 }}
+                      title="删除自定义蓝图"
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        await deleteCustomBlueprint(bp.id);
+                        setBlueprints((prev) => prev.filter((x) => x.id !== bp.id));
+                        if (blueprintId === bp.id) setBlueprintId('');
+                      }}
+                    >
+                      ×
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+            {activeBp && (
+              <div style={{ fontSize: 12, color: 'var(--dm)', padding: '8px 10px', borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid var(--bd)' }}>
+                <div style={{ color: 'var(--tx)', fontWeight: 600, marginBottom: 4 }}>
+                  {activeBp.icon} {activeBp.name}
+                  <span style={{ fontWeight: 400, color: 'var(--dm)', marginLeft: 8 }}>
+                    参考：{activeBp.references.join(' / ')} · 关联库内名作 {activeBp.linked_works_count || 0} 部
+                  </span>
+                </div>
+                <div style={{ marginBottom: 4 }}>{activeBp.summary}</div>
+                {activeBp.stages && (
+                  <div style={{ color: 'var(--g)' }}>
+                    四阶循环：{activeBp.stages.buildup} → {activeBp.stages.obstacle} → {activeBp.stages.payoff} → {activeBp.stages.upgrade}
+                  </div>
+                )}
+              </div>
+            )}
+            {showNewBp && (
+              <div style={{ marginTop: 8, padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid var(--bd)', display: 'grid', gap: 6 }}>
+                <div className="sz-row" style={{ marginBottom: 0 }}>
+                  <input className="sz-input" placeholder="蓝图名称（如：克苏鲁锦衣卫查案流）" value={newBpName} onChange={(e) => setNewBpName(e.target.value)} />
+                  <input className="sz-input" placeholder="参照作品（逗号分隔，如：诡秘之主,大奉打更人）" value={newBpRefs} onChange={(e) => setNewBpRefs(e.target.value)} />
+                </div>
+                <div className="sz-row" style={{ marginBottom: 0 }}>
+                  <input className="sz-input" placeholder="1. 发育蓄势怎么写（攒资源/查线索/发育）" value={newBpBuildup} onChange={(e) => setNewBpBuildup(e.target.value)} />
+                  <input className="sz-input" placeholder="2. 遇阻承压怎么写（强敌/死限/阴谋）" value={newBpObstacle} onChange={(e) => setNewBpObstacle(e.target.value)} />
+                </div>
+                <div className="sz-row" style={{ marginBottom: 0 }}>
+                  <input className="sz-input" placeholder="3. 破局爽点怎么写（底牌/打脸/爆兵）" value={newBpPayoff} onChange={(e) => setNewBpPayoff(e.target.value)} />
+                  <input className="sz-input" placeholder="4. 收获换图怎么写（升阶/扩张/新地图）" value={newBpUpgrade} onChange={(e) => setNewBpUpgrade(e.target.value)} />
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={async () => {
+                      if (!newBpName.trim()) return;
+                      const created = await createCustomBlueprint({
+                        name: newBpName.trim(),
+                        references: newBpRefs.split(/[,，、\s]+/).filter(Boolean),
+                        buildup: newBpBuildup,
+                        obstacle: newBpObstacle,
+                        payoff: newBpPayoff,
+                        upgrade: newBpUpgrade,
+                      });
+                      const fresh = await fetchBlueprints();
+                      setBlueprints(fresh);
+                      setBlueprintId(created.id);
+                      setShowNewBp(false);
+                      setNewBpName(''); setNewBpRefs(''); setNewBpBuildup(''); setNewBpObstacle(''); setNewBpPayoff(''); setNewBpUpgrade('');
+                    }}
+                  >
+                    💾 保存到蓝图数据库
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       <details className="hud-box" style={{ marginBottom: 16 }}>
         <summary style={{ cursor: 'pointer', color: 'var(--g)', fontSize: 13, fontWeight: 600 }}>

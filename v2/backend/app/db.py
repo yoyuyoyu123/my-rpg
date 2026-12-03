@@ -91,6 +91,27 @@ def init_db(db_path: Path = DB_PATH) -> None:
             );
 
             CREATE INDEX IF NOT EXISTS ix_turns_session_no ON turns(session_id, turn_no);
+
+            CREATE TABLE IF NOT EXISTS webnovel_blueprints (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT '通用经典',
+                region TEXT NOT NULL DEFAULT '中日经典',
+                icon TEXT NOT NULL DEFAULT '📖',
+                summary TEXT NOT NULL DEFAULT '',
+                references_json TEXT NOT NULL DEFAULT '[]',
+                match_worlds_json TEXT NOT NULL DEFAULT '[]',
+                match_tags_json TEXT NOT NULL DEFAULT '[]',
+                stages_json TEXT NOT NULL DEFAULT '{}',
+                anti_patterns_json TEXT NOT NULL DEFAULT '[]',
+                linked_works_json TEXT NOT NULL DEFAULT '[]',
+                builtin INTEGER NOT NULL DEFAULT 1,
+                usage_count INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS ix_blueprints_cat ON webnovel_blueprints(category, builtin);
             """
         )
 

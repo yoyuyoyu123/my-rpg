@@ -20,7 +20,13 @@ from app.engine.naming import generate_world_name
 from app.engine.session_zero import generate_anchor_cards
 from app.engine.turn_loop import _load_session_bundle, run_turn_stream
 from app.engine.v1_assets import get_world_state_schema, sample_orthogonal_recipe
-from app.engine.webnovel_blueprints import list_blueprints_summary
+from app.engine.webnovel_blueprints import (
+    create_custom_blueprint,
+    delete_custom_blueprint,
+    ensure_blueprints_seeded,
+    increment_blueprint_usage,
+    list_blueprints_summary,
+)
 from app.llm import PROVIDERS, get_api_key, llm_client
 from app.research_loader import load_research_works, load_worlds
 from app.routers.campaign_router import router as campaign_router
@@ -32,6 +38,7 @@ from app.routers.world_router import router as world_router
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    ensure_blueprints_seeded()
     yield
     await llm_client.close()
 
@@ -225,9 +232,51 @@ class RandomNameReq(BaseModel):
     provider: str | None = None
 
 
+class CreateBlueprintReq(BaseModel):
+    name: str = Field(..., min_length=1, max_length=40)
+    category: str = "自定义流派"
+    region: str = "自定义"
+    icon: str = "✨"
+    summary: str = ""
+    references: list[str] = Field(default_factory=list)
+    match_worlds: list[str] = Field(default_factory=list)
+    match_tags: list[str] = Field(default_factory=list)
+    buildup: str = ""
+    obstacle: str = ""
+    payoff: str = ""
+    upgrade: str = ""
+    anti_patterns: list[str] = Field(default_factory=list)
+
+
 @app.get("/api/v2/blueprints")
-def list_blueprints() -> list[dict[str, Any]]:
-    return list_blueprints_summary()
+def list_blueprints(q: str = "", category: str = "", region: str = "") -> list[dict[str, Any]]:
+    return list_blueprints_summary(q=q, category=category, region=region)
+
+
+@app.post("/api/v2/blueprints")
+def api_create_blueprint(req: CreateBlueprintReq) -> dict[str, Any]:
+    return create_custom_blueprint(
+        name=req.name,
+        category=req.category,
+        region=req.region,
+        icon=req.icon,
+        summary=req.summary,
+        references=req.references,
+        match_worlds=req.match_worlds,
+        match_tags=req.match_tags,
+        buildup=req.buildup,
+        obstacle=req.obstacle,
+        payoff=req.payoff,
+        upgrade=req.upgrade,
+        anti_patterns=req.anti_patterns,
+    )
+
+
+@app.delete("/api/v2/blueprints/{blueprint_id}")
+def api_delete_blueprint(blueprint_id: str) -> dict[str, Any]:
+    if not delete_custom_blueprint(blueprint_id):
+        raise HTTPException(404, "蓝图不存在或为内置蓝图不可删除")
+    return {"ok": True}
 
 
 @app.post("/api/v2/random-name")
@@ -388,6 +437,8 @@ def create_session(req: CreateSessionReq) -> dict[str, Any]:
                     str(npc_raw.get("speaking_style") or "")[:40], str(npc_raw.get("micro_status") or "在场")[:20],
                 ),
             )
+    if req.blueprint_id:
+        increment_blueprint_usage(req.blueprint_id)
     return _load_session_bundle(sid) or {}
 
 

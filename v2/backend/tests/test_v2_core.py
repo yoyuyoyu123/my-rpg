@@ -543,15 +543,45 @@ def test_migration_fsm_real_world_to_landing():
 
 def test_webnovel_blueprints_4stage_loop():
     from app.engine.story_fsm import pre_turn_fsm
-    from app.engine.webnovel_blueprints import list_blueprints_summary, match_blueprint
+    from app.engine.webnovel_blueprints import (
+        create_custom_blueprint,
+        delete_custom_blueprint,
+        ensure_blueprints_seeded,
+        list_blueprints_summary,
+        match_blueprint,
+    )
 
+    ensure_blueprints_seeded(force=True)
     bps = list_blueprints_summary()
-    assert len(bps) >= 8
+    assert len(bps) >= 20
+    # Verify 551-work cross-indexing populated linked_works in SQLite!
+    assert sum(b.get("linked_works_count", 0) for b in bps) >= 30
+
+    # Filter & search in SQLite
+    mystic_bps = list_blueprints_summary(q="诡秘")
+    assert any(b["id"] == "mystic_persona" for b in mystic_bps)
+
+    # Custom blueprint CRUD persisted in SQLite
+    custom = create_custom_blueprint(
+        name="克苏鲁锦衣卫查案流",
+        category="悬疑诡秘",
+        references=["诡秘之主", "大奉打更人"],
+        match_tags=["民俗志怪", "悬疑紧张"],
+        buildup="暗查京城诡案收集密卷",
+        obstacle="朝堂权贵与不可名状邪祟夹击",
+        payoff="亮出密档与绣春刀绝杀破局",
+        upgrade="升任千户解锁深宫秘辛",
+    )
+    assert custom["id"].startswith("custom_") and custom["builtin"] is False
+    assert delete_custom_blueprint(custom["id"]) is True
+
     # Auto-match classic works
-    assert match_blueprint({"world_id": "mystery", "selected_tags": ["诡秘", "认知差与马甲"]})["id"] == "mystic_persona"
+    assert match_blueprint({"world_id": "mystery", "selected_tags": ["诡秘", "马甲身份"]})["id"] == "mystic_persona"
     assert match_blueprint({"world_id": "cyber", "entry_mode": "game"})["id"] == "mechanic_fourth_calamity"
     assert match_blueprint({"world_id": "xianxia", "selected_tags": ["凡人流", "稳健发育"]})["id"] == "mortal_cultivation"
-    assert match_blueprint({"world_id": "fantasy", "selected_tags": ["满级无敌流", "荒诞喜剧"]})["id"] == "deification_misunderstanding"
+    assert match_blueprint({"world_id": "fantasy", "selected_tags": ["迪化流", "误解喜剧"]})["id"] == "deification_misunderstanding"
+    assert match_blueprint({"world_id": "fantasy", "selected_tags": ["恶役令嬢", "破灭Flag回避"]})["id"] == "villainess_flag_avoid"
+    assert match_blueprint({"world_id": "mystery", "selected_tags": ["无限流", "倒计时"]})["id"] == "infinite_instance"
 
     # Full 4-stage loop: buildup -> obstacle -> payoff -> upgrade -> cycle 2 buildup
     intent = {

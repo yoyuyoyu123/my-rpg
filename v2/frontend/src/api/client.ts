@@ -69,13 +69,51 @@ export async function fetchOntology(): Promise<{ categories: OntologyCategory[] 
 export interface WebnovelBlueprintSummary {
   id: string;
   name: string;
+  category?: string;
+  region?: string;
   icon: string;
   references: string[];
   summary: string;
+  stages?: Record<string, string>;
+  linked_works_count?: number;
+  linked_works?: Array<{ title: string; region: string; protagonist_role: string; narrative_features: string }>;
+  builtin?: boolean;
+  usage_count?: number;
 }
 
-export async function fetchBlueprints(): Promise<WebnovelBlueprintSummary[]> {
-  const r = await fetch('/api/v2/blueprints');
+export async function fetchBlueprints(params?: { q?: string; category?: string; region?: string }): Promise<WebnovelBlueprintSummary[]> {
+  const sp = new URLSearchParams();
+  if (params?.q) sp.set('q', params.q);
+  if (params?.category) sp.set('category', params.category);
+  if (params?.region) sp.set('region', params.region);
+  const qs = sp.toString();
+  const r = await fetch(`/api/v2/blueprints${qs ? `?${qs}` : ''}`);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+export async function createCustomBlueprint(payload: {
+  name: string;
+  category?: string;
+  summary?: string;
+  references?: string[];
+  match_tags?: string[];
+  buildup?: string;
+  obstacle?: string;
+  payoff?: string;
+  upgrade?: string;
+}): Promise<WebnovelBlueprintSummary> {
+  const r = await fetch('/api/v2/blueprints', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+export async function deleteCustomBlueprint(id: string): Promise<{ ok: boolean }> {
+  const r = await fetch(`/api/v2/blueprints/${encodeURIComponent(id)}`, { method: 'DELETE' });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();
 }
