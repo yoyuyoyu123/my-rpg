@@ -101,6 +101,20 @@ def _infer_scene_bucket(
     selected_tags: list[str],
     world_name: str,
 ) -> str:
+    mig_phase = event.get("migration_phase")
+    if isinstance(mig_phase, int) and mig_phase < 4:
+        if mig_phase in (0, 1, 2):
+            return "prologue_origin"
+        if mig_phase == 3:
+            if isekai_trope == "underworld":
+                return "transit_underworld"
+            if isekai_trope == "goddess":
+                return "prologue_goddess"
+            if isekai_trope == "summon":
+                return "prologue_summon"
+            if isekai_trope == "world_voice":
+                return "prologue_world_voice"
+            return "prologue_trans"
     if turn_no == 0:
         if isekai_trope == "goddess":
             return "prologue_goddess"
@@ -108,6 +122,8 @@ def _infer_scene_bucket(
             return "prologue_summon"
         if isekai_trope == "world_voice":
             return "prologue_world_voice"
+        if isekai_trope == "underworld":
+            return "transit_underworld"
         if entry_mode == "trans":
             return "prologue_trans"
         if entry_mode == "game":

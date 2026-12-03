@@ -493,3 +493,49 @@ def test_phase3_naming_spoken_and_commitments():
     assert "心理活动隔离" in c1["writer_directive"]
     assert "玩家硬拒绝契约" in c1["adjudicator_directive"]
     assert any(cm["kind"] == "refusal" for cm in st["story_fsm"]["commitments"])
+
+
+def test_migration_fsm_real_world_to_landing():
+    from app.engine.migration_fsm import default_origin_location
+    from app.engine.story_fsm import pre_turn_fsm
+
+    intent = {
+        "world_id": "xianxia",
+        "world_name": "修仙问道",
+        "entry_mode": "trans",
+        "start_mode": "fresh",
+        "isekai_trope": "underworld",
+        "crossing_mode": "detailed",
+        "pace": "medium",
+        "target_location": "大夏安澶郡·纪氏山庄",
+    }
+    st = {
+        "location": default_origin_location("underworld", "trans"),
+        "resources": {"气血": 20, "灵石": 15},
+        "inventory": [],
+        "skills": [],
+        "talents": [],
+    }
+
+    # Turn 0: starts in real modern world (phase 0 ORIGIN_LIFE)
+    c0 = pre_turn_fsm(state=st, intent=intent, npcs=[], player_input="开始", turn_no=0)
+    assert c0["migration"]["active"] is True and c0["migration"]["phase"] == 0
+    assert "现实世界" in st["location"] and "现实世界" in c0["writer_directive"]
+
+    # Turn 1 -> APPROACH (phase 1), Turn 2 -> THRESHOLD (phase 2), Turn 3 -> IN_TRANSIT (phase 3 地府轮回)
+    c1 = pre_turn_fsm(state=st, intent=intent, npcs=[], player_input="沿着雨夜街角往前走", turn_no=1)
+    assert c1["migration"]["phase"] == 1 and c1["forced_reward"] is None
+    c2 = pre_turn_fsm(state=st, intent=intent, npcs=[], player_input="冲上去推开路边的女孩", turn_no=2)
+    assert c2["migration"]["phase"] == 2
+    c3 = pre_turn_fsm(state=st, intent=intent, npcs=[], player_input="走进大殿看女娲图", turn_no=3)
+    assert c3["migration"]["phase"] == 3 and "地府轮回" in c3["writer_directive"]
+    assert "hint" in c3["migration"]["dm_actions"] and "temporer" in c3["migration"]["dm_actions"]
+
+    # Turn 4 -> FIRST_LANDING (phase 4): location snaps cleanly to target world!
+    c4 = pre_turn_fsm(state=st, intent=intent, npcs=[], player_input="趁乱避开孟婆汤投胎", turn_no=4)
+    assert c4["migration"]["phase"] == 4 and c4["migration"]["just_landed"] is True
+    assert st["location"] == "大夏安澶郡·纪氏山庄"
+
+    # Turn 5 -> ARRIVED (re-enabler lifts all migration locks & hands off to main loop!)
+    c5 = pre_turn_fsm(state=st, intent=intent, npcs=[], player_input="打量四周新环境", turn_no=5)
+    assert c5["migration"]["active"] is False and c5["phase"] in ("SOLO_EXPLORE", "FIRST_CONTACT")

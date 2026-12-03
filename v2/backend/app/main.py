@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from app.config import V2_STATIC_DIR, settings
 from app.db import dumps, get_conn, init_db, utcnow_iso
+from app.engine.migration_fsm import default_origin_location, is_detailed_crossing
 from app.engine.naming import generate_world_name
 from app.engine.session_zero import generate_anchor_cards
 from app.engine.turn_loop import _load_session_bundle, run_turn_stream
@@ -126,7 +127,8 @@ class SessionZeroReq(BaseModel):
     custom_brief: str = ""
     entry_mode: str = "native"  # native | trans | game
     start_mode: str = "fresh"  # fresh | preset
-    isekai_trope: str = ""  # "" | goddess | summon | world_voice | game_shutdown
+    isekai_trope: str = ""  # "" | underworld | goddess | summon | world_voice | game_shutdown
+    crossing_mode: str = "detailed"  # detailed (start in real modern world) | fast (drop directly)
     rating: str = ""  # 清水向 | 普通向 | 成熟向 | 不设限
     pace: str = "medium"
     provider: str | None = None
@@ -140,6 +142,7 @@ class CreateSessionReq(BaseModel):
     entry_mode: str = "native"
     start_mode: str = "fresh"
     isekai_trope: str = ""
+    crossing_mode: str = "detailed"
     tone: str = ""
     rating: str = ""
     recipe: dict[str, str] = Field(default_factory=dict)
@@ -270,7 +273,13 @@ def create_session(req: CreateSessionReq) -> dict[str, Any]:
     skills = [skill] if isinstance(skill, dict) and skill.get("name") else []
     talent = str(card.get("talent") or "").strip()
 
-    start_loc = str(card.get("location") or f"{req.world_name}·起点")
+    target_loc = str(card.get("location") or f"{req.world_name}·起点")
+    detailed_crossing = is_detailed_crossing({
+        "entry_mode": req.entry_mode,
+        "start_mode": req.start_mode,
+        "crossing_mode": req.crossing_mode,
+    })
+    start_loc = default_origin_location(req.isekai_trope, req.entry_mode) if detailed_crossing else target_loc
     native_attrs = {a: 3 for a in (w_schema.get("attrs") or ["体魄", "灵巧", "心智", "社交"])}
     base_attrs = req.custom_attrs if req.custom_attrs else native_attrs
     base_res = dict(w_schema.get("res") or {"生命": 20, "精力": 10})
@@ -318,6 +327,9 @@ def create_session(req: CreateSessionReq) -> dict[str, Any]:
         "entry_mode": req.entry_mode,
         "start_mode": req.start_mode,
         "isekai_trope": req.isekai_trope,
+        "crossing_mode": req.crossing_mode,
+        "pace": req.pace,
+        "target_location": target_loc,
         "tone": req.tone,
         "rating": req.rating,
         "recipe": recipe,
@@ -346,7 +358,7 @@ def create_session(req: CreateSessionReq) -> dict[str, Any]:
     title = f"{req.world_name} · {state['name']}"
 
     npc_raw = card.get("npc") if isinstance(card.get("npc"), dict) else None
-    allow_opening_npc = req.isekai_trope in ("goddess", "summon") or req.start_mode == "preset"
+    allow_opening_npc = (not detailed_crossing) and (req.isekai_trope in ("goddess", "summon", "underworld") or req.start_mode == "preset")
     with get_conn() as conn:
         conn.execute(
             """

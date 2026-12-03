@@ -14,6 +14,11 @@ import random
 import re
 from typing import Any
 
+from app.engine.migration_fsm import (
+    PHASE_FIRST_LANDING,
+    init_migration_state,
+    step_migration_fsm,
+)
 from app.engine.naming import classify_spoken
 
 PURPOSE_REPEAT_RATIO = 0.45  # Calibrated from 1.0 story_planner.py (positive >= 0.567 vs negative <= 0.139)
@@ -307,15 +312,19 @@ def ensure_story_fsm(state: dict[str, Any], intent: dict[str, Any], npcs: list[d
     if not isinstance(fsm, dict) or not fsm.get("phase"):
         start_mode = str(intent.get("start_mode") or "fresh")
         trope = str(intent.get("isekai_trope") or "")
+        mig_init = init_migration_state(intent, pace=str(intent.get("pace") or "medium"))
         if start_mode == "qa":
             init_phase = "PROLOGUE_QA"
+        elif mig_init["active"]:
+            init_phase = "MIGRATION_ARC"
         elif trope == "goddess":
             init_phase = "DIVINE_NEGOTIATION"
         else:
             init_phase = "PROLOGUE_ARRIVAL"
         fsm = {
             "phase": init_phase,
-            "phase_label": labels.get(init_phase, init_phase),
+            "phase_label": mig_init["phase_label"] if mig_init["active"] else labels.get(init_phase, init_phase),
+            "migration": mig_init,
             "archetype": archetype,
             "cheat_type": cheat_type,
             "profile_id": profile["id"],
@@ -362,7 +371,15 @@ def ensure_story_fsm(state: dict[str, Any], intent: dict[str, Any], npcs: list[d
         fsm.setdefault("recent_summaries", [])
         fsm.setdefault("repeat_streak", 0)
         fsm.setdefault("commitments", [])
-        fsm["phase_label"] = labels.get(fsm["phase"], fsm["phase"])
+        if "migration" not in fsm:
+            fsm["migration"] = init_migration_state(intent, pace=str(intent.get("pace") or "medium"))
+            fsm["migration"]["active"] = False
+            fsm["migration"]["phase"] = 5
+        fsm["phase_label"] = (
+            fsm["migration"]["phase_label"]
+            if fsm["migration"].get("active")
+            else labels.get(fsm["phase"], fsm["phase"])
+        )
         idx = max(0, min(len(ladder) - 1, int(fsm.get("rank_index") or 0)))
         fsm["rank_label"] = ladder[idx]
     return fsm
@@ -405,10 +422,23 @@ def pre_turn_fsm(
             comms.append({"kind": "promise", "text": text[:48], "turn": turn_no, "hard": True})
         fsm["commitments"] = comms[-8:]
 
-    # 2. PhaseFSM deterministic transitions
+    # 2. MigrationFSM (multi-turn real-world -> transit -> landing) + PhaseFSM deterministic transitions
+    mig_ctx = step_migration_fsm(
+        mig=fsm["migration"],
+        state=state,
+        intent=intent,
+        player_input=text,
+        turn_no=turn_no,
+    )
+    in_pre_landing = mig_ctx["active"] and int(mig_ctx["phase"]) < PHASE_FIRST_LANDING
     phase = str(fsm.get("phase") or "FREE_LOOP")
     seeks_people = any(k in text for k in SEEK_NPC_KEYWORDS)
-    if turn_no > 0:
+    if mig_ctx["active"]:
+        phase = "MIGRATION_ARC"
+    elif phase == "MIGRATION_ARC":
+        # Migration just finished (re-enabler): hand off cleanly to target-world loop
+        phase = "SOLO_EXPLORE" if int(fsm.get("solo_turns_target") or 0) > 0 and not seeks_people and not npcs else "FIRST_CONTACT"
+    elif turn_no > 0:
         if phase == "PROLOGUE_QA":
             phase = "SOLO_EXPLORE" if int(fsm.get("solo_turns_target") or 0) > 0 and not seeks_people else "FREE_LOOP"
         elif phase == "DIVINE_NEGOTIATION":
@@ -427,9 +457,11 @@ def pre_turn_fsm(
             phase = "FREE_LOOP"
 
     fsm["phase"] = phase
-    fsm["phase_label"] = labels.get(phase, phase)
-    fsm["allow_new_npc"] = phase not in ("SOLO_EXPLORE",) and not (
-        phase == "PROLOGUE_ARRIVAL" and int(fsm.get("solo_turns_target") or 0) > 0 and not npcs
+    fsm["phase_label"] = mig_ctx["phase_label"] if mig_ctx["active"] else labels.get(phase, phase)
+    fsm["allow_new_npc"] = True if mig_ctx["active"] else (
+        phase not in ("SOLO_EXPLORE",) and not (
+            phase == "PROLOGUE_ARRIVAL" and int(fsm.get("solo_turns_target") or 0) > 0 and not npcs
+        )
     )
 
     # 3. Continuous Potential Energy P(t), Tension PID E(t), Scene/Sequel & Genette Duration!
@@ -449,7 +481,7 @@ def pre_turn_fsm(
     t_low = float(fsm.get("tension_low") or 0.25)
     t_high = float(fsm.get("tension_high") or 0.62)
 
-    if turn_no > 0:
+    if turn_no > 0 and not in_pre_landing:
         # Potential builds naturally with effort, cultivation, exploration, or system triggers
         delta_p = 0.35 if explicit_system else (0.22 if explicit_cultivate else 0.16)
         potential = min(1.0, round(potential + delta_p, 2))
@@ -495,6 +527,11 @@ def pre_turn_fsm(
     ]
     writer_lines = [f"【阶段与节拍】{fsm['phase_label']} · {fsm['rank_label']} · {'行动场' if beat_mode == 'scene' else '日常消化/互动续场'}"]
 
+    if mig_ctx["adjudicator_note"]:
+        adj_lines.insert(0, mig_ctx["adjudicator_note"])
+    if mig_ctx["writer_note"]:
+        writer_lines.insert(0, mig_ctx["writer_note"])
+
     if duration == "ellipsis":
         adj_lines.append("【热奈特时距：省略 (ellipsis)】玩家要求直接跨过这段时间！干脆跳到目标时间点并结算合理变化，不要写中间流水账。")
         writer_lines.append("【时距：省略】用 1–2 句干脆跨过等待/赶路时间，直接切入抵达或次日的新画面！")
@@ -535,6 +572,7 @@ def pre_turn_fsm(
         "potential": potential,
         "tension": tension,
         "tension_error": tension_error,
+        "migration": mig_ctx,
         "adjudicator_directive": "\n".join(adj_lines),
         "writer_directive": "\n".join(writer_lines),
     }

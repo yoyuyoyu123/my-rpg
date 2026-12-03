@@ -137,12 +137,25 @@ def build_writer_messages(
     start_mode = str(intent.get("start_mode") or "fresh")
     isekai_trope = str(intent.get("isekai_trope") or "")
 
+    fsm_ctx = state.get("_fsm_ctx") if isinstance(state.get("_fsm_ctx"), dict) else None
+    mig_ctx = (fsm_ctx or {}).get("migration") if isinstance(fsm_ctx, dict) else None
+    mig_active = isinstance(mig_ctx, dict) and bool(mig_ctx.get("active"))
+
     if turn_no == 0 and start_mode == "qa":
         entry_directive = (
             "【☁️ 初版 1.0 极简开局问答模式】\n"
             "先不急着替玩家定死身份和剧情！请用轻松、带点幽默和温度的引路人（或转生神明）口吻，简短欢迎玩家来到这个世界，"
             "然后抛出 **3 个轻松好玩的小问题**（① 想怎么起步：平稳修炼升级 / 轻松俏皮日常 / 经典面见神明挑外挂？ ② 想要什么性格或初始小特长？ ③ 希望身边先遇到什么类型的伙伴/NPC？），"
             "并在结尾给 3–4 个一键开玩的快捷回答选项，也欢迎玩家直接打字随心发挥！"
+        )
+    elif mig_active:
+        # Multi-turn real-world -> transit -> landing arc driven deterministically by MigrationFSM!
+        entry_directive = str(mig_ctx.get("writer_note") or "")
+    elif turn_no == 0 and isekai_trope == "underworld":
+        entry_directive = (
+            "【序章演出铁律：⚖️ 经典网文「地府轮回·带记忆投胎」（莽荒纪式）！】\n"
+            "主角刚离世魂入宏大古拙的幽冥地府！① 判官点出你生前善举/执念与功德；"
+            "② 殿中一幅奇图/残碑引动你灵魂震颤；③ 面临轮回池与孟婆汤前的抉择，停在投胎前由玩家自己决定！"
         )
     elif turn_no == 0 and isekai_trope == "goddess":
         entry_directive = (
@@ -206,16 +219,17 @@ def build_writer_messages(
     recipe = intent.get("recipe") or {}
     recipe_line = "｜".join(f"{k}:{v}" for k, v in recipe.items() if v) if isinstance(recipe, dict) else ""
 
+    in_modern_origin = mig_active and int(mig_ctx.get("phase", 5)) < 3
     name_table = derived_name_table(state, npcs)
     optional_notes = [
-        f"世界特色：{world_flavor}" if world_flavor else "",
-        f"命名规矩（避开青石镇/榆树村/林风/苏婉儿等烂大街名，西式世界禁出中式村镇名）：{world_naming}" if world_naming else "命名规矩：新起地名/人名严格贴合当前世界语系，禁用青石镇/榆树村/林风/苏婉儿等模板名。",
+        f"世界特色：{world_flavor}" if (world_flavor and not in_modern_origin) else "",
+        f"命名规矩（避开青石镇/榆树村/林风/苏婉儿等烂大街名，西式世界禁出中式村镇名）：{world_naming}" if (world_naming and not in_modern_origin) else "命名规矩：新起地名/人名严格贴合当前世界语系，禁用青石镇/榆树村/林风/苏婉儿等模板名。",
         f"已确立命名表（保持一致不改名）：{name_table}" if name_table else "",
-        f"本局9轴正交配方：{recipe_line}" if recipe_line else "",
-        f"世界现状：{world_premise}" if world_premise else "",
-        f"当前目标：{clear_goal}" if clear_goal else "",
+        f"本局9轴正交配方：{recipe_line}" if (recipe_line and not in_modern_origin) else "",
+        f"世界现状：{world_premise}" if (world_premise and not in_modern_origin) else "",
+        f"当前目标：{clear_goal}" if (clear_goal and not in_modern_origin) else "",
         f"自定义设定：{custom_brief}" if custom_brief else "",
-        f"核心标签：{tags_text}" if tags_text else "",
+        f"核心标签：{tags_text}" if (tags_text and not in_modern_origin) else "",
         f"身份映射：{imap_text}" if imap_text else "",
         f"同行队友：{party_text}" if party_text else "",
         f"前情摘要：{chap_text}" if chap_text else "",
@@ -223,7 +237,7 @@ def build_writer_messages(
         f"锁定硬设定：{pins_text}" if pins_text else "",
         f"触发世界书：{'；'.join(triggered_lore)}" if triggered_lore else "",
         f"世人称呼：{epithet}" if epithet else "",
-        f"世界大势：{'｜'.join(x for x in (w_events_text, w_news_text) if x)}" if (w_events_text or w_news_text) else "",
+        f"世界大势：{'｜'.join(x for x in (w_events_text, w_news_text) if x)}" if (w_events_text or w_news_text) and not in_modern_origin else "",
         rating_line,
         NPC_KNOWLEDGE_RULE,
     ]
@@ -240,7 +254,7 @@ def build_writer_messages(
 
     solo_scene_note = (
         "\n【当前独处现场】此刻只有主角一个人，**严禁凭空强塞一个NPC蹦出来搭话**！专心写主角独自醒来/观察环境/翻找物资或摸索能力的外部动作与环境细节。"
-        if not npcs and turn_no == 0 and start_mode != "qa"
+        if not npcs and turn_no == 0 and start_mode != "qa" and not mig_active
         else ""
     )
     brief_override = (
@@ -249,14 +263,19 @@ def build_writer_messages(
         else ""
     )
 
-    fsm_ctx = state.get("_fsm_ctx") if isinstance(state.get("_fsm_ctx"), dict) else None
-    fsm_note = f"\n{fsm_ctx['writer_directive']}" if (fsm_ctx and fsm_ctx.get("writer_directive")) else ""
+    fsm_note = f"\n{fsm_ctx['writer_directive']}" if (fsm_ctx and fsm_ctx.get("writer_directive") and not mig_active) else ""
+    scene_world_label = "现实世界（现代）" if in_modern_origin else str(intent.get("world_name") or "无界")
+    protag_line = (
+        f"【主角】{state.get('name')}（现代人）｜地点：{state.get('location')}"
+        if in_modern_origin
+        else f"【主角】{state.get('name')}（{state.get('identity')}）｜地点：{state.get('location')}｜背包：{inv_text}｜技能：{skills_text}"
+    )
 
     system_prompt = f"""你是畅销轻小说与网文的金牌执笔作家。请把「本回合已裁定事件」写成**干净利落、画面鲜活**的正文，**全文统一用第二人称“你”**（绝不乱切“我”或第三人称“他”），严禁替玩家做决定。
 {style_guide_block}
 {exemplar_block}
-【当前场景】{intent.get('world_name')}｜第{wt.get('day',1)}天 · {wt.get('period','黄昏')} · {wt.get('weather','阴云')}{fsm_note}
-【主角】{state.get('name')}（{state.get('identity')}）｜地点：{state.get('location')}｜背包：{inv_text}｜技能：{skills_text}
+【当前场景】{scene_world_label}｜第{wt.get('day',1)}天 · {wt.get('period','黄昏')} · {wt.get('weather','阴云')}{fsm_note}
+{protag_line}
 【在场NPC】{npc_text}{solo_scene_note}{brief_override}
 {entry_directive}
 {compact_context}

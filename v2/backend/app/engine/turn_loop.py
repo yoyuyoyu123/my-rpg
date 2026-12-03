@@ -176,6 +176,11 @@ async def run_turn_stream(
         new_state["_fsm_ctx"] = fsm_ctx
         event["fsm_phase"] = fsm_ctx["phase"]
         event["fsm_phase_label"] = fsm_ctx["phase_label"]
+        mig_ctx = fsm_ctx.get("migration") or {}
+        if mig_ctx.get("active"):
+            event["migration_phase"] = mig_ctx.get("phase")
+            if mig_ctx.get("just_landed"):
+                deltas.append(f"🌀 跨界抵达：📍 {new_state.get('location', '')}")
         if fsm_ctx.get("pivot_triggered"):
             deltas.append("✂️ 已切换新线（旧线索已熔断）")
         if due_ripples:

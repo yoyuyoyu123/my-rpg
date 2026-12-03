@@ -91,6 +91,7 @@ export async function generateSessionZero(payload: {
   entry_mode: 'native' | 'trans' | 'game';
   start_mode?: 'fresh' | 'preset';
   isekai_trope?: string;
+  crossing_mode?: 'detailed' | 'fast';
   rating?: string;
   pace: string;
   provider?: string;
@@ -111,6 +112,7 @@ export async function createSession(payload: {
   entry_mode: string;
   start_mode?: 'fresh' | 'preset' | 'qa';
   isekai_trope?: string;
+  crossing_mode?: 'detailed' | 'fast';
   tone?: string;
   rating?: string;
   recipe?: Record<string, string>;

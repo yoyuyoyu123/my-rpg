@@ -607,7 +607,23 @@ async def adjudicate_turn(
                 "hook_seed": "把开局决定权完全交还给玩家，给出 3-4 个轻松有趣的快捷起步方向，也欢迎玩家自由发挥",
                 "suggested_options": [],
             }
-        if isekai_trope == "goddess":
+        fsm_ctx_t0 = state.get("_fsm_ctx") if isinstance(state.get("_fsm_ctx"), dict) else None
+        mig_t0 = (fsm_ctx_t0 or {}).get("migration") if isinstance(fsm_ctx_t0, dict) else None
+        if isinstance(mig_t0, dict) and mig_t0.get("active") and int(mig_t0.get("phase", 5)) == 0:
+            return {
+                "event_summary": f"现代现实世界起步：{state.get('location') or '现实世界'}，一切异变尚未降临。",
+                "world_reactions": mig_t0.get("adjudicator_note") or "纯粹写现代现实世界的真实日常与人物处境，严禁提前剧透异世界！",
+                "emotional_beat": "现实世界·日常起步",
+                "check": None,
+                "mutations": {},
+                "hook_seed": "在真实现代生活里留下一个具体的日常行动点或隐约异样，交给玩家做第一个选择",
+                "suggested_options": [],
+            }
+        if isekai_trope == "underworld":
+            wr = "必须演出《莽荒纪》式「地府轮回·带记忆投胎」序章！主角刚离世魂入幽冥古殿，判官审功德、观奇图顿悟灵光，并在孟婆汤/轮回道前留下关键抉择，本回合停在投胎转世前等玩家做选择！"
+            beat = "地府轮回·功德赐缘"
+            hook = "判官审完功德、前方就是轮回道与孟婆庄，你可以观想殿中奇图、向判官讨要机缘或想办法保住记忆"
+        elif isekai_trope == "goddess":
             wr = "必须完整演出经典的「面见神明·转生谈判」序章！神明用鲜活吐槽或愧疚语气交代离世原因，并当场摆出3个离谱又诱人的专属外挂/神装任玩家挑选（也留出讨价还价或把神明拐下去的余地），本回合绝不提前降临城镇！"
             beat = "面见神明·挑选外挂"
             hook = "神明笑眯眯或手忙脚乱地催你选外挂，等你开口提条件或做选择"

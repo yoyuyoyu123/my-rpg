@@ -60,7 +60,8 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
   const [customBrief, setCustomBrief] = useState('');
   const [entryMode, setEntryMode] = useState<'native' | 'trans' | 'game'>('trans');
   const [startMode, setStartMode] = useState<'fresh' | 'preset'>('fresh');
-  const [isekaiTrope, setIsekaiTrope] = useState<string>('goddess');
+  const [isekaiTrope, setIsekaiTrope] = useState<string>('underworld');
+  const [crossingMode, setCrossingMode] = useState<'detailed' | 'fast'>('detailed');
   const [pace, setPace] = useState<'short' | 'medium' | 'long'>('medium');
 
   const [ontology, setOntology] = useState<OntologyCategory[]>([]);
@@ -134,6 +135,7 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
         entry_mode: entryMode,
         start_mode: startMode,
         isekai_trope: entryMode === 'native' ? '' : isekaiTrope,
+        crossing_mode: entryMode === 'native' ? 'fast' : crossingMode,
         rating,
         pace,
       });
@@ -159,6 +161,7 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
         entry_mode: entryMode,
         start_mode: startMode,
         isekai_trope: entryMode === 'native' ? '' : isekaiTrope,
+        crossing_mode: entryMode === 'native' ? 'fast' : crossingMode,
         tone,
         rating,
         recipe,
@@ -407,20 +410,34 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
       </div>
 
       {entryMode !== 'native' && (
-        <div className="sz-row">
-          <span style={{ fontSize: 12, color: 'var(--g)' }}>✨ 经典日轻开局套路：</span>
-          {([
-            ['goddess', '🕊️ 面见神明·挑外挂 (美好世界式)'],
-            ['summon', '👑 王宫召唤·测废逆袭 (盾勇/退队式)'],
-            ['world_voice', '⚡ 世界之声·独有技能 (史莱姆式)'],
-            ['game_shutdown', '🎮 停服穿越·真身降临 (骨王式)'],
-            ['', '🎲 自由穿越落地'],
-          ] as const).map(([val, label]) => (
-            <button key={val || 'free'} type="button" className={`btn ${isekaiTrope === val ? 'primary' : ''}`} onClick={() => setIsekaiTrope(val)}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <>
+          <div className="sz-row">
+            <span style={{ fontSize: 12, color: 'var(--g)' }}>🌀 穿越节奏：</span>
+            {([
+              ['detailed', '🌍 详细穿越（从现实世界玩起 · 多回合跨界）'],
+              ['fast', '⚡ 直接落地（首回合切入异界/中转）'],
+            ] as const).map(([val, label]) => (
+              <button key={val} type="button" className={`btn ${crossingMode === val ? 'primary' : ''}`} onClick={() => setCrossingMode(val)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="sz-row">
+            <span style={{ fontSize: 12, color: 'var(--g)' }}>✨ 经典网文 / 日轻穿越套路：</span>
+            {([
+              ['underworld', '⚖️ 地府轮回·带记忆投胎 (莽荒纪式)'],
+              ['goddess', '🕊️ 面见神明·挑外挂 (美好世界式)'],
+              ['summon', '👑 王宫召唤·测废逆袭 (盾勇/退队式)'],
+              ['world_voice', '⚡ 世界之声·独有技能 (史莱姆式)'],
+              ['game_shutdown', '🎮 停服穿越·真身降临 (骨王式)'],
+              ['', '🎲 自由穿越（现实异象跨界）'],
+            ] as const).map(([val, label]) => (
+              <button key={val || 'free'} type="button" className={`btn ${isekaiTrope === val ? 'primary' : ''}`} onClick={() => setIsekaiTrope(val)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </>
       )}
 
       <details className="hud-box" style={{ marginBottom: 16 }}>
