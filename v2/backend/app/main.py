@@ -20,6 +20,7 @@ from app.engine.naming import generate_world_name
 from app.engine.session_zero import generate_anchor_cards
 from app.engine.turn_loop import _load_session_bundle, run_turn_stream
 from app.engine.v1_assets import get_world_state_schema, sample_orthogonal_recipe
+from app.engine.webnovel_blueprints import list_blueprints_summary
 from app.llm import PROVIDERS, get_api_key, llm_client
 from app.research_loader import load_research_works, load_worlds
 from app.routers.campaign_router import router as campaign_router
@@ -129,6 +130,7 @@ class SessionZeroReq(BaseModel):
     start_mode: str = "fresh"  # fresh | preset
     isekai_trope: str = ""  # "" | underworld | goddess | summon | world_voice | game_shutdown
     crossing_mode: str = "detailed"  # detailed (start in real modern world) | fast (drop directly)
+    blueprint_id: str = ""  # optional webnovel structural blueprint id
     rating: str = ""  # 清水向 | 普通向 | 成熟向 | 不设限
     pace: str = "medium"
     provider: str | None = None
@@ -143,6 +145,7 @@ class CreateSessionReq(BaseModel):
     start_mode: str = "fresh"
     isekai_trope: str = ""
     crossing_mode: str = "detailed"
+    blueprint_id: str = ""
     tone: str = ""
     rating: str = ""
     recipe: dict[str, str] = Field(default_factory=dict)
@@ -222,6 +225,11 @@ class RandomNameReq(BaseModel):
     provider: str | None = None
 
 
+@app.get("/api/v2/blueprints")
+def list_blueprints() -> list[dict[str, Any]]:
+    return list_blueprints_summary()
+
+
 @app.post("/api/v2/random-name")
 async def api_random_name(req: RandomNameReq) -> dict[str, Any]:
     name = await generate_world_name(world_id=req.world_id, world_name=req.world_name, provider=req.provider)
@@ -245,6 +253,7 @@ async def session_zero(req: SessionZeroReq) -> dict[str, Any]:
         entry_mode=req.entry_mode,
         start_mode=req.start_mode,
         isekai_trope=req.isekai_trope,
+        blueprint_id=req.blueprint_id,
         rating=req.rating,
         pace=req.pace,
         provider=req.provider,
@@ -328,6 +337,7 @@ def create_session(req: CreateSessionReq) -> dict[str, Any]:
         "start_mode": req.start_mode,
         "isekai_trope": req.isekai_trope,
         "crossing_mode": req.crossing_mode,
+        "blueprint_id": req.blueprint_id,
         "pace": req.pace,
         "target_location": target_loc,
         "tone": req.tone,

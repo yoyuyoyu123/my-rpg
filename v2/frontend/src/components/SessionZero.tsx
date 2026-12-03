@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { createSession, fetchOntology, generateRandomName, generateSessionZero, importCampaignModule, type OntologyCategory } from '../api/client';
+import { createSession, fetchBlueprints, fetchOntology, generateRandomName, generateSessionZero, importCampaignModule, type OntologyCategory, type WebnovelBlueprintSummary } from '../api/client';
 import type { AnchorCard, NarrativeStyle, SessionBundle, WorldMeta } from '../types/game';
 
 interface Props {
@@ -62,6 +62,8 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
   const [startMode, setStartMode] = useState<'fresh' | 'preset'>('fresh');
   const [isekaiTrope, setIsekaiTrope] = useState<string>('underworld');
   const [crossingMode, setCrossingMode] = useState<'detailed' | 'fast'>('detailed');
+  const [blueprintId, setBlueprintId] = useState<string>('');
+  const [blueprints, setBlueprints] = useState<WebnovelBlueprintSummary[]>([]);
   const [pace, setPace] = useState<'short' | 'medium' | 'long'>('medium');
 
   const [ontology, setOntology] = useState<OntologyCategory[]>([]);
@@ -77,6 +79,9 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
   useEffect(() => {
     fetchOntology()
       .then((res) => setOntology(res.categories || []))
+      .catch(() => {});
+    fetchBlueprints()
+      .then((res) => setBlueprints(res || []))
       .catch(() => {});
   }, []);
 
@@ -136,6 +141,7 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
         start_mode: startMode,
         isekai_trope: entryMode === 'native' ? '' : isekaiTrope,
         crossing_mode: entryMode === 'native' ? 'fast' : crossingMode,
+        blueprint_id: blueprintId,
         rating,
         pace,
       });
@@ -162,6 +168,7 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
         start_mode: startMode,
         isekai_trope: entryMode === 'native' ? '' : isekaiTrope,
         crossing_mode: entryMode === 'native' ? 'fast' : crossingMode,
+        blueprint_id: blueprintId,
         tone,
         rating,
         recipe,
@@ -438,6 +445,26 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
             ))}
           </div>
         </>
+      )}
+
+      {blueprints.length > 0 && (
+        <div className="sz-row">
+          <span style={{ fontSize: 12, color: 'var(--g)' }}>📖 网文结构蓝图（发育→遇阻→破局→换图）：</span>
+          <button type="button" className={`btn ${blueprintId === '' ? 'primary' : ''}`} onClick={() => setBlueprintId('')}>
+            🎲 自动匹配
+          </button>
+          {blueprints.map((bp) => (
+            <button
+              key={bp.id}
+              type="button"
+              title={`${bp.references.join(' / ')}：${bp.summary}`}
+              className={`btn ${blueprintId === bp.id ? 'primary' : ''}`}
+              onClick={() => setBlueprintId(bp.id)}
+            >
+              {bp.icon} {bp.name}
+            </button>
+          ))}
+        </div>
       )}
 
       <details className="hud-box" style={{ marginBottom: 16 }}>

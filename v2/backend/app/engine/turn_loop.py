@@ -104,6 +104,7 @@ async def run_turn_stream(
             npcs=npcs,
             player_input=player_input,
             turn_no=next_turn,
+            pacing_speed=pacing_speed,
         )
         state["_fsm_ctx"] = fsm_ctx
         # Physical Pivot Breaker: cut rejected old turns from short-term context so LLM cannot re-inject them!

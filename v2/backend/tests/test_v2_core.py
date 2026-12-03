@@ -539,3 +539,39 @@ def test_migration_fsm_real_world_to_landing():
     # Turn 5 -> ARRIVED (re-enabler lifts all migration locks & hands off to main loop!)
     c5 = pre_turn_fsm(state=st, intent=intent, npcs=[], player_input="打量四周新环境", turn_no=5)
     assert c5["migration"]["active"] is False and c5["phase"] in ("SOLO_EXPLORE", "FIRST_CONTACT")
+
+
+def test_webnovel_blueprints_4stage_loop():
+    from app.engine.story_fsm import pre_turn_fsm
+    from app.engine.webnovel_blueprints import list_blueprints_summary, match_blueprint
+
+    bps = list_blueprints_summary()
+    assert len(bps) >= 8
+    # Auto-match classic works
+    assert match_blueprint({"world_id": "mystery", "selected_tags": ["诡秘", "认知差与马甲"]})["id"] == "mystic_persona"
+    assert match_blueprint({"world_id": "cyber", "entry_mode": "game"})["id"] == "mechanic_fourth_calamity"
+    assert match_blueprint({"world_id": "xianxia", "selected_tags": ["凡人流", "稳健发育"]})["id"] == "mortal_cultivation"
+    assert match_blueprint({"world_id": "fantasy", "selected_tags": ["满级无敌流", "荒诞喜剧"]})["id"] == "deification_misunderstanding"
+
+    # Full 4-stage loop: buildup -> obstacle -> payoff -> upgrade -> cycle 2 buildup
+    intent = {
+        "world_id": "cyber",
+        "world_name": "星海机械纪元",
+        "entry_mode": "native",
+        "blueprint_id": "mechanic_fourth_calamity",
+    }
+    st = {"resources": {"生命": 20, "信用点": 50}, "inventory": [], "skills": [], "talents": []}
+    c0 = pre_turn_fsm(state=st, intent=intent, npcs=[], player_input="开始", turn_no=0, pacing_speed="fast")
+    assert c0["arc_loop"]["stage"] == "buildup" and "超神机械师" in c0["adjudicator_directive"]
+
+    c1 = pre_turn_fsm(state=st, intent=intent, npcs=[], player_input="调查敌方据点遭遇围攻冲突", turn_no=1, pacing_speed="fast")
+    assert c1["arc_loop"]["stage"] == "obstacle"
+
+    c2 = pre_turn_fsm(state=st, intent=intent, npcs=[], player_input="启动机甲爆兵反击碾压", turn_no=2, pacing_speed="fast")
+    assert c2["arc_loop"]["stage"] == "payoff"
+
+    c3 = pre_turn_fsm(state=st, intent=intent, npcs=[], player_input="清点战利品升级基地", turn_no=3, pacing_speed="fast")
+    assert c3["arc_loop"]["stage"] == "upgrade"
+
+    c4 = pre_turn_fsm(state=st, intent=intent, npcs=[], player_input="出发前往星际新舞台", turn_no=4, pacing_speed="fast")
+    assert c4["arc_loop"]["stage"] == "buildup" and c4["arc_loop"]["cycle"] == 2

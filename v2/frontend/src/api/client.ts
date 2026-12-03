@@ -66,6 +66,20 @@ export async function fetchOntology(): Promise<{ categories: OntologyCategory[] 
   return r.json();
 }
 
+export interface WebnovelBlueprintSummary {
+  id: string;
+  name: string;
+  icon: string;
+  references: string[];
+  summary: string;
+}
+
+export async function fetchBlueprints(): Promise<WebnovelBlueprintSummary[]> {
+  const r = await fetch('/api/v2/blueprints');
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
 export async function generateRandomName(worldId: string, worldName = ''): Promise<{ name: string }> {
   const r = await fetch('/api/v2/random-name', {
     method: 'POST',
@@ -92,6 +106,7 @@ export async function generateSessionZero(payload: {
   start_mode?: 'fresh' | 'preset';
   isekai_trope?: string;
   crossing_mode?: 'detailed' | 'fast';
+  blueprint_id?: string;
   rating?: string;
   pace: string;
   provider?: string;
@@ -113,6 +128,7 @@ export async function createSession(payload: {
   start_mode?: 'fresh' | 'preset' | 'qa';
   isekai_trope?: string;
   crossing_mode?: 'detailed' | 'fast';
+  blueprint_id?: string;
   tone?: string;
   rating?: string;
   recipe?: Record<string, string>;

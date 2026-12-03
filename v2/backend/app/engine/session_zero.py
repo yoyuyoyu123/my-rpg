@@ -10,6 +10,7 @@ import uuid
 from typing import Any
 
 from app.engine.v1_assets import RATING_DIRECTIVES, TONE_DEFS, get_world_expansion, sample_orthogonal_recipe
+from app.engine.webnovel_blueprints import get_blueprint
 from app.llm import llm_client
 from app.research_loader import get_world, sample_research_inspirations
 
@@ -80,6 +81,7 @@ async def generate_anchor_cards(
     entry_mode: str = "native",
     start_mode: str = "fresh",
     isekai_trope: str = "",
+    blueprint_id: str = "",
     rating: str = "",
     pace: str = "medium",
     provider: str | None = None,
@@ -121,6 +123,11 @@ async def generate_anchor_cards(
         extra_constraints.append(f"指定基调：{tone.strip()}" + (f"（{tdef}）" if tdef else ""))
     if rating.strip() and rating.strip() in RATING_DIRECTIVES:
         extra_constraints.append(RATING_DIRECTIVES[rating.strip()])
+    if blueprint_id.strip():
+        bp = get_blueprint(blueprint_id.strip())
+        if bp:
+            refs = "、".join(bp.get("references") or [])
+            extra_constraints.append(f"指定网文结构蓝图：《{bp['name']}》（参考：{refs}）——{bp.get('summary', '')}")
     recipe = sample_orthogonal_recipe(
         world_id=world_id,
         seed_text=f"{uuid.uuid4().hex[:8]}|{custom_brief}|{tone}",

@@ -20,6 +20,7 @@ from app.engine.migration_fsm import (
     step_migration_fsm,
 )
 from app.engine.naming import classify_spoken
+from app.engine.webnovel_blueprints import init_arc_loop, step_arc_loop
 
 PURPOSE_REPEAT_RATIO = 0.45  # Calibrated from 1.0 story_planner.py (positive >= 0.567 vs negative <= 0.139)
 
@@ -325,6 +326,7 @@ def ensure_story_fsm(state: dict[str, Any], intent: dict[str, Any], npcs: list[d
             "phase": init_phase,
             "phase_label": mig_init["phase_label"] if mig_init["active"] else labels.get(init_phase, init_phase),
             "migration": mig_init,
+            "arc_loop": init_arc_loop(intent, state),
             "archetype": archetype,
             "cheat_type": cheat_type,
             "profile_id": profile["id"],
@@ -375,6 +377,8 @@ def ensure_story_fsm(state: dict[str, Any], intent: dict[str, Any], npcs: list[d
             fsm["migration"] = init_migration_state(intent, pace=str(intent.get("pace") or "medium"))
             fsm["migration"]["active"] = False
             fsm["migration"]["phase"] = 5
+        if "arc_loop" not in fsm:
+            fsm["arc_loop"] = init_arc_loop(intent, state)
         fsm["phase_label"] = (
             fsm["migration"]["phase_label"]
             if fsm["migration"].get("active")
@@ -392,6 +396,7 @@ def pre_turn_fsm(
     npcs: list[dict[str, Any]],
     player_input: str,
     turn_no: int,
+    pacing_speed: str = "free",
 ) -> dict[str, Any]:
     """Deterministic pre-turn transition: runs BEFORE adjudicator & writer.
 
@@ -527,10 +532,28 @@ def pre_turn_fsm(
     ]
     writer_lines = [f"【阶段与节拍】{fsm['phase_label']} · {fsm['rank_label']} · {'行动场' if beat_mode == 'scene' else '日常消化/互动续场'}"]
 
+    arc_ctx: dict[str, Any] = {}
+    if not mig_ctx["active"] and phase != "PROLOGUE_QA":
+        arc_ctx = step_arc_loop(
+            arc=fsm["arc_loop"],
+            intent=intent,
+            state=state,
+            player_input=text,
+            turn_no=turn_no,
+            potential=potential,
+            has_encounter=has_enc,
+            forced_reward=bool(forced_reward),
+            pacing_speed=pacing_speed,
+        )
+
     if mig_ctx["adjudicator_note"]:
         adj_lines.insert(0, mig_ctx["adjudicator_note"])
+    elif arc_ctx.get("adjudicator_note"):
+        adj_lines.append(arc_ctx["adjudicator_note"])
     if mig_ctx["writer_note"]:
         writer_lines.insert(0, mig_ctx["writer_note"])
+    elif arc_ctx.get("writer_note"):
+        writer_lines.append(arc_ctx["writer_note"])
 
     if duration == "ellipsis":
         adj_lines.append("【热奈特时距：省略 (ellipsis)】玩家要求直接跨过这段时间！干脆跳到目标时间点并结算合理变化，不要写中间流水账。")
@@ -573,6 +596,7 @@ def pre_turn_fsm(
         "tension": tension,
         "tension_error": tension_error,
         "migration": mig_ctx,
+        "arc_loop": arc_ctx,
         "adjudicator_directive": "\n".join(adj_lines),
         "writer_directive": "\n".join(writer_lines),
     }
