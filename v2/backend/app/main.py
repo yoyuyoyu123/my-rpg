@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from app.config import V2_STATIC_DIR, settings
 from app.db import dumps, get_conn, init_db, utcnow_iso
+from app.engine.naming import generate_world_name
 from app.engine.session_zero import generate_anchor_cards
 from app.engine.turn_loop import _load_session_bundle, run_turn_stream
 from app.engine.v1_assets import get_world_state_schema, sample_orthogonal_recipe
@@ -210,6 +211,18 @@ def get_ontology() -> dict[str, Any]:
     if not ont_path.exists():
         return {"categories": []}
     return json.loads(ont_path.read_text(encoding="utf-8"))
+
+
+class RandomNameReq(BaseModel):
+    world_id: str = "fantasy"
+    world_name: str = ""
+    provider: str | None = None
+
+
+@app.post("/api/v2/random-name")
+async def api_random_name(req: RandomNameReq) -> dict[str, Any]:
+    name = await generate_world_name(world_id=req.world_id, world_name=req.world_name, provider=req.provider)
+    return {"name": name}
 
 
 @app.post("/api/v2/session-zero")

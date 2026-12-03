@@ -66,6 +66,16 @@ export async function fetchOntology(): Promise<{ categories: OntologyCategory[] 
   return r.json();
 }
 
+export async function generateRandomName(worldId: string, worldName = ''): Promise<{ name: string }> {
+  const r = await fetch('/api/v2/random-name', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ world_id: worldId, world_name: worldName }),
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
 export async function generateSessionZero(payload: {
   world_id: string;
   world_name?: string;

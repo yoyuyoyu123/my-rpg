@@ -5,8 +5,12 @@ candidate within [0.05, 0.40], plus builds a zero-cost derived name table from a
 """
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
+
+from app.llm import llm_client
+from app.research_loader import get_world
 
 NAME_PROBABILITY_FLOOR = 0.05
 NAME_PROBABILITY_CEILING = 0.40
@@ -86,3 +90,36 @@ def classify_spoken(player_input: str) -> bool:
     if INNER_THOUGHT_RE.search(text) and not SPOKEN_HINT_RE.search(text):
         return False
     return True
+
+
+async def generate_world_name(
+    *,
+    world_id: str,
+    world_name: str = "",
+    provider: str | None = None,
+) -> str:
+    """On-demand Verbalized Sampling protagonist name generator (zero fixed pool limit)."""
+    world = get_world(world_id)
+    display = world_name.strip() or (world["name"] if world else "自定义世界")
+    naming_hint = (world or {}).get("naming") or "贴合本世界观语系与时代感"
+    prompt = (
+        f"请为「{display}」世界的主角构思 5 个互不雷同、自然鲜活且避开常见网文烂大街名（如林风/叶凡/苏婉儿/陈默/林昼）的姓名。\n"
+        f"命名规矩：{naming_hint}\n"
+        '只输出合法 JSON：{"candidates":[{"name":"姓名1","probability":0.35},{"name":"姓名2","probability":0.22},{"name":"姓名3","probability":0.15},{"name":"姓名4","probability":0.10},{"name":"姓名5","probability":0.07}]}'
+    )
+    try:
+        raw = await llm_client.complete(
+            [{"role": "user", "content": prompt}],
+            provider=provider,
+            temperature=1.0,
+            max_tokens=220,
+        )
+        m = re.search(r"\{[\s\S]*\}", raw or "")
+        if m:
+            obj = json.loads(m.group(0))
+            picked = pick_name(obj.get("candidates") or [])
+            if picked:
+                return picked
+    except Exception:
+        pass
+    return "无名客"
