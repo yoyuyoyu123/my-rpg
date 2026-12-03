@@ -10,6 +10,19 @@ interface Props {
   onLoadSession: (id: string) => void;
 }
 
+const WORLD_RANDOM_NAMES: Record<string, string[]> = {
+  wuxia: ['沈听澜', '顾青崖', '陆小川', '谢云舟', '江白衣', '许知秋', '苏长歌', '韩昭'],
+  xianxia: ['宁长风', '苏景行', '秦无咎', '纪明渊', '周清晏', '叶知微', '顾玄衣', '白疏影'],
+  history: ['沈知行', '顾清远', '陆怀瑾', '许长青', '江砚', '谢明远', '周子安', '苏望舒'],
+  fantasy: ['艾伦·莱恩', '卢卡斯·弗林', '诺亚·克雷', '凯尔·霍克', '埃文·莫里斯', '莉莉安·韦斯特', '西奥·格兰特', '米拉·埃文斯'],
+  modernlife: ['周明宇', '许知夏', '程安', '陈星河', '苏禾', '陆嘉木', '夏清言', '顾辰'],
+  occult: ['陆知白', '陈溯', '叶青', '夏知秋', '秦屿', '白景澄', '宋晚舟', '周行'],
+  cyber: ['瑞文·K', '杰克·沃克', '凯文·陈', '维克多·V', '阿瑞斯·周', '艾娃·林', '诺克斯·李', '克洛伊·张'],
+  space: ['莱昂·沃斯', '卡尔·诺瓦', '艾琳·萨拉', '诺曼·格雷', '赛拉斯·柯克', '维拉·霍顿'],
+  apocalypse: ['陈烬', '陆野', '周铁', '苏岚', '秦川', '顾寒', '叶骁', '程远'],
+  horror: ['亚瑟·布莱克', '霍华德·格雷', '周景明', '沈知遥', '克莱尔·沃德', '托马斯·韦恩'],
+};
+
 const TONES = ['随机', '爽快热血', '欢乐搞笑', '温馨日常', '市井烟火', '荒诞喜剧', '严肃正剧', '冷峻现实', '黑色悬疑'];
 const RATINGS = [
   { val: '', label: '🎲 默认' },
@@ -240,6 +253,8 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
       const randTones = ['爽快热血', '欢乐搞笑', '温馨日常', '市井烟火'];
       const pickedTone = randTones[Math.floor(Math.random() * randTones.length)];
       const nativeAttrs = Object.fromEntries((w.schema?.attrs || ['体魄', '灵巧', '心智', '社交']).map((a) => [a, 3]));
+      const namePool = WORLD_RANDOM_NAMES[w.id] || WORLD_RANDOM_NAMES.modernlife;
+      const randName = namePool[Math.floor(Math.random() * namePool.length)];
       const bundle = await createSession({
         world_id: w.id,
         world_name: w.name,
@@ -257,7 +272,7 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
         card: {
           id: 'quick_rand',
           title: `${w.name}·随机新号`,
-          protagonist_name: protagName.trim() || '林昼',
+          protagonist_name: protagName.trim() || randName,
           identity: `刚踏入${w.name}的自由新人`,
           location: `${w.name}·起点`,
           opening_hook: `以${pickedTone}的氛围，从零开始你在${w.name}的全新旅程。`,
