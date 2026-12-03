@@ -9,6 +9,7 @@ import re
 from typing import Any, AsyncIterator
 
 from app.engine.crpg_systems import build_payoff_directive, compute_equipment_bonuses
+from app.engine.naming import derived_name_table
 from app.engine.rulesets import get_ruleset
 from app.engine.style_library import pick_style_exemplar
 from app.engine.v1_assets import NPC_KNOWLEDGE_RULE, RATING_DIRECTIVES
@@ -207,9 +208,11 @@ def build_writer_messages(
     recipe = intent.get("recipe") or {}
     recipe_line = "｜".join(f"{k}:{v}" for k, v in recipe.items() if v) if isinstance(recipe, dict) else ""
 
+    name_table = derived_name_table(state, npcs)
     optional_notes = [
         f"世界特色：{world_flavor}" if world_flavor else "",
-        f"命名规矩（新地名/人名严格照此，西式世界禁出中式村镇名）：{world_naming}" if world_naming else "",
+        f"命名规矩（避开青石镇/榆树村/林风/苏婉儿等烂大街名，西式世界禁出中式村镇名）：{world_naming}" if world_naming else "命名规矩：新起地名/人名严格贴合当前世界语系，禁用青石镇/榆树村/林风/苏婉儿等模板名。",
+        f"已确立命名表（保持一致不改名）：{name_table}" if name_table else "",
         f"本局9轴正交配方：{recipe_line}" if recipe_line else "",
         f"世界现状：{world_premise}" if world_premise else "",
         f"当前目标：{clear_goal}" if clear_goal else "",

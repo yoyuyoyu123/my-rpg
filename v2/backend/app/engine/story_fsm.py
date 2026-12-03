@@ -14,7 +14,16 @@ import random
 import re
 from typing import Any
 
+from app.engine.naming import classify_spoken
+
 PURPOSE_REPEAT_RATIO = 0.45  # Calibrated from 1.0 story_planner.py (positive >= 0.567 vs negative <= 0.139)
+
+REFUSAL_KEYWORDS = (
+    "拒绝", "不去", "不接", "不要", "不参与", "算了", "不管了", "懒得管", "谁在乎", "没兴趣",
+)
+PROMISE_KEYWORDS = (
+    "答应", "接受委托", "成交", "一言为定", "我保证", "接下任务", "我同意",
+)
 
 ELLIPSIS_KEYWORDS = (
     "快进", "跳过这几天", "跳过这段", "直接到明天", "睡到天亮", "一觉睡到",
@@ -332,6 +341,7 @@ def ensure_story_fsm(state: dict[str, Any], intent: dict[str, Any], npcs: list[d
             "pivot_epoch": 0,
             "cut_before_turn": -1,
             "dismissed_notes": [],
+            "commitments": [],  # Structured hard commitments: [{kind: refusal|promise, text, turn, hard: true}]
             "allow_new_npc": init_phase in ("DIVINE_NEGOTIATION", "PROLOGUE_QA") or bool(npcs),
         }
         state["story_fsm"] = fsm
@@ -351,6 +361,7 @@ def ensure_story_fsm(state: dict[str, Any], intent: dict[str, Any], npcs: list[d
         fsm.setdefault("narration_duration", "scene")
         fsm.setdefault("recent_summaries", [])
         fsm.setdefault("repeat_streak", 0)
+        fsm.setdefault("commitments", [])
         fsm["phase_label"] = labels.get(fsm["phase"], fsm["phase"])
         idx = max(0, min(len(ladder) - 1, int(fsm.get("rank_index") or 0)))
         fsm["rank_label"] = ladder[idx]
@@ -377,7 +388,8 @@ def pre_turn_fsm(
     labels = _phase_display_map(fsm["archetype"])
     text = str(player_input or "").strip()
 
-    # 1. PivotBreakerFSM — hard physical cut if player rejects a thread/NPC!
+    # 1. PivotBreakerFSM + Hard Commitments (refusal / promise) + Spoken-thought classifier
+    spoken = classify_spoken(text)
     pivot_triggered = False
     if turn_no > 0 and any(k in text for k in PIVOT_KEYWORDS):
         pivot_triggered = True
@@ -385,6 +397,13 @@ def pre_turn_fsm(
         fsm["cut_before_turn"] = turn_no
         fsm.setdefault("dismissed_notes", []).append(text[:40])
         fsm["dismissed_notes"] = fsm["dismissed_notes"][-5:]
+    if turn_no > 0:
+        comms = fsm.setdefault("commitments", [])
+        if any(k in text for k in REFUSAL_KEYWORDS):
+            comms.append({"kind": "refusal", "text": text[:48], "turn": turn_no, "hard": True})
+        elif any(k in text for k in PROMISE_KEYWORDS):
+            comms.append({"kind": "promise", "text": text[:48], "turn": turn_no, "hard": True})
+        fsm["commitments"] = comms[-8:]
 
     # 2. PhaseFSM deterministic transitions
     phase = str(fsm.get("phase") or "FREE_LOOP")
@@ -489,6 +508,12 @@ def pre_turn_fsm(
     if not fsm["allow_new_npc"]:
         adj_lines.append("【独行探索期锁死】本回合禁止刷出新NPC！聚焦主角独自探索环境、摸索外挂或获得第一波实打实收获。")
         writer_lines.append("本回合处于独自探索期，不要凭空蹦出陌生路人NPC打断主角。")
+    if not spoken:
+        adj_lines.append("【心理活动隔离 (spoken=False)】玩家本回合只是内心想法、未说出口！NPC 绝对听不见，严禁 NPC 对此做出回应或假装看穿心思！")
+        writer_lines.append("【心理活动隔离】本回合玩家只是心里想、没说出口！任何在场 NPC 都听不见，禁止 NPC 回应主角内心戏！")
+    active_refusals = [c["text"] for c in (fsm.get("commitments") or []) if c.get("kind") == "refusal"][-3:]
+    if active_refusals:
+        adj_lines.append("【玩家硬拒绝契约（严禁换皮拉回）】玩家已明确拒绝：" + "；".join(active_refusals))
     if pivot_triggered:
         adj_lines.append("【玩家已触发硬熔断转向】前序被拒线索已被后台物理清除！严禁再提刚才被拒的旧线索/旧神秘人，100% 顺着玩家此刻的新方向推进！")
         writer_lines.append("玩家已果断翻篇，彻底放下刚才无聊的旧线索，干脆利落写眼下新的爽快进展！")
@@ -506,6 +531,7 @@ def pre_turn_fsm(
         "forced_reward": forced_reward,
         "narration_duration": duration,
         "beat_mode": beat_mode,
+        "spoken": spoken,
         "potential": potential,
         "tension": tension,
         "tension_error": tension_error,

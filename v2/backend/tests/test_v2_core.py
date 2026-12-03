@@ -461,3 +461,35 @@ def test_phase2_potential_tension_genette_and_jaccard():
     # Repeating the exact same event summary increments repeat_streak!
     apply_fsm_post_turn(state=st, intent=intent, muts={}, fsm_ctx=c1, deltas=[], turn_no=2, event_summary="继续在静室打坐吐纳灵气稳固基础")
     assert st["story_fsm"]["repeat_streak"] >= 1
+
+
+def test_phase3_naming_spoken_and_commitments():
+    from app.engine.naming import classify_spoken, derived_name_table, pick_name
+    from app.engine.story_fsm import pre_turn_fsm
+
+    # 1. Verbalized Sampling picks lowest-prob non-cliche in [0.05, 0.40]
+    picked = pick_name([
+        {"name": "青石镇", "probability": 0.40},
+        {"name": "灰盐渡", "probability": 0.12},
+        {"name": "风车镇", "probability": 0.25},
+        {"name": "怪异乱码地", "probability": 0.01},
+    ])
+    assert picked == "灰盐渡"
+
+    # 2. Zero-cost derived name table
+    nt = derived_name_table({"location": "灰盐渡", "map_nodes": [{"name": "铁锚码头"}]}, [{"name": "老周"}])
+    assert "灰盐渡" in nt and "老周" in nt
+
+    # 3. Spoken vs unspoken inner thought isolation + hard refusal commitment
+    assert classify_spoken("（心里想：这家伙绝对在吹牛）") is False
+    assert classify_spoken("我暗自盘算着怎么溜走") is False
+    assert classify_spoken("我笑着问道：“老板，这把剑怎么卖？”") is True
+
+    st = {"resources": {"生命": 20, "金币": 20}, "inventory": [], "skills": [], "talents": []}
+    intent = {"world_id": "fantasy", "world_name": "剑与魔法", "start_mode": "fresh"}
+    pre_turn_fsm(state=st, intent=intent, npcs=[], player_input="开始", turn_no=0)
+    c1 = pre_turn_fsm(state=st, intent=intent, npcs=[], player_input="心里嘀咕着：拒绝这个奇怪的委托，我没兴趣", turn_no=1)
+    assert c1["spoken"] is False
+    assert "心理活动隔离" in c1["writer_directive"]
+    assert "玩家硬拒绝契约" in c1["adjudicator_directive"]
+    assert any(cm["kind"] == "refusal" for cm in st["story_fsm"]["commitments"])
