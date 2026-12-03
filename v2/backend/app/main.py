@@ -194,6 +194,7 @@ def list_worlds() -> list[dict[str, Any]]:
             "skill_label": w["skill_label"],
             "card": w["card"],
             "presets": w["presets"],
+            "daily": w.get("daily") or [],
             "schema": get_world_state_schema(w["id"]),
         }
         for w in load_worlds()

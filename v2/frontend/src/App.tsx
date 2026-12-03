@@ -58,6 +58,7 @@ export const App: React.FC = () => {
   const [provider, setProvider] = useState<string>('deepseek');
   const [temperature, setTemperature] = useState<number>(0.82);
   const [fontSize, setFontSize] = useState<number>(15);
+  const [lineHeight, setLineHeight] = useState<number>(1.85);
   const [enableChecks, setEnableChecks] = useState<boolean>(true);
   const [pacingSpeed, setPacingSpeed] = useState<'free' | 'normal' | 'fast'>('free');
   const [sessions, setSessions] = useState<Array<{ id: string; title: string; world_name: string; turn_no: number; updated_at: string }>>([]);
@@ -132,6 +133,26 @@ export const App: React.FC = () => {
   useEffect(() => {
     document.body.setAttribute('data-theme', theme);
   }, [theme]);
+
+  // 1.0 Desktop Hotkeys: press 1-4 (outside input/textarea) to pick latest turn's action option
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!active || busy) return;
+      const tag = (e.target as HTMLElement | null)?.tagName || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const idx = ['1', '2', '3', '4'].indexOf(e.key);
+      if (idx < 0) return;
+      const latest = active.turns[active.turns.length - 1];
+      const opt = latest?.options?.[idx];
+      if (opt) {
+        e.preventDefault();
+        void sendTurn(active, opt, 'action');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active, busy]);
 
   useEffect(() => {
     if (!active?.id) {
@@ -597,7 +618,7 @@ export const App: React.FC = () => {
               )
             }
           />
-          <main className="story-col" style={{ fontSize }}>
+          <main className="story-col" style={{ fontSize, lineHeight }}>
             <StoryStream
               turns={active.turns}
               worldPremise={String(active.intent?.world_premise || '')}
@@ -614,9 +635,11 @@ export const App: React.FC = () => {
               value={input}
               mode={mode}
               busy={busy}
+              dailyActions={worlds.find((w) => w.id === active.world_id)?.daily || []}
               onChange={setInput}
               onToggleMode={() => setMode((m) => (m === 'action' ? 'intent' : 'action'))}
               onSend={handleSendInput}
+              onQuickSend={(text) => void sendTurn(active, text, 'action')}
             />
             <nav className="bottom-dock" aria-label="游戏功能菜单">
               <button
@@ -670,6 +693,7 @@ export const App: React.FC = () => {
             provider={provider}
             temperature={temperature}
             fontSize={fontSize}
+            lineHeight={lineHeight}
             enableChecks={enableChecks}
             pacingSpeed={pacingSpeed}
             busy={busy}
@@ -690,6 +714,7 @@ export const App: React.FC = () => {
             onChangeProvider={setProvider}
             onChangeTemperature={setTemperature}
             onChangeFontSize={setFontSize}
+            onChangeLineHeight={setLineHeight}
             onChangeEnableChecks={setEnableChecks}
             onChangePacingSpeed={setPacingSpeed}
             onRollback={handleRollback}

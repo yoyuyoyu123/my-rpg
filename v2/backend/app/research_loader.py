@@ -68,6 +68,7 @@ def load_worlds() -> list[dict[str, Any]]:
             "skill_label": w.get("skillLabel", "技能"),
             "card": w.get("card") or {},
             "presets": w.get("presets") or [],
+            "daily": w.get("daily") or [],
             "prompt": _strip_legacy_status_bar(wc.get("prompt", "")),
             "flavor": wc.get("flavor", ""),
             "naming": wc.get("naming", ""),

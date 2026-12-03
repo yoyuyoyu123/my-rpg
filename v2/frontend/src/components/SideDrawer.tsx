@@ -27,6 +27,7 @@ interface Props {
   provider: string;
   temperature: number;
   fontSize: number;
+  lineHeight: number;
   enableChecks: boolean;
   pacingSpeed: 'free' | 'normal' | 'fast';
   busy: boolean;
@@ -67,6 +68,7 @@ interface Props {
   onChangeProvider: (p: string) => void;
   onChangeTemperature: (t: number) => void;
   onChangeFontSize: (fs: number) => void;
+  onChangeLineHeight: (lh: number) => void;
   onChangeEnableChecks: (v: boolean) => void;
   onChangePacingSpeed: (v: 'free' | 'normal' | 'fast') => void;
   onRollback: () => void;
@@ -111,6 +113,7 @@ export const SideDrawer: React.FC<Props> = ({
   provider,
   temperature,
   fontSize,
+  lineHeight,
   enableChecks,
   pacingSpeed,
   busy,
@@ -131,6 +134,7 @@ export const SideDrawer: React.FC<Props> = ({
   onChangeProvider,
   onChangeTemperature,
   onChangeFontSize,
+  onChangeLineHeight,
   onChangeEnableChecks,
   onChangePacingSpeed,
   onRollback,
@@ -596,6 +600,10 @@ export const SideDrawer: React.FC<Props> = ({
             <label style={{ fontSize: 12, color: 'var(--dm)' }}>
               正文字号：{fontSize}px
               <input type="range" min="13" max="20" step="1" value={fontSize} onChange={(e) => onChangeFontSize(Number(e.target.value))} style={{ width: '100%' }} />
+            </label>
+            <label style={{ fontSize: 12, color: 'var(--dm)' }}>
+              正文行高：{lineHeight.toFixed(2)}
+              <input type="range" min="1.55" max="2.2" step="0.05" value={lineHeight} onChange={(e) => onChangeLineHeight(Number(e.target.value))} style={{ width: '100%' }} />
             </label>
             <h4 style={{ marginTop: 6 }}>▸ 常用指令 & 导出</h4>
             <button type="button" className="btn" disabled={busy} onClick={() => { onCloseMobile(); onQuickAction('我环顾四周，仔细观察周围环境、出口与在场人物的异样细节'); }}>👁️ 环顾四周</button>

@@ -80,7 +80,13 @@ button, input, textarea, select { font-family: inherit; }
 .opt-btn { text-align: left; background: var(--bg2); border: 1px solid var(--border); color: var(--t); padding: 9px 12px; border-radius: 8px; font-size: 13.5px; cursor: pointer; transition: all 0.15s; }
 .opt-btn:hover { border-color: var(--g); background: rgba(212, 180, 118, 0.1); }
 
-.action-bar { padding: 10px 20px 14px; background: var(--bg2); border-top: 1px solid var(--border); }
+.action-bar { padding: 8px 20px 12px; background: var(--bg2); border-top: 1px solid var(--border); }
+.quick-daily-bar { max-width: 780px; margin: 0 auto 7px; display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.quick-daily-bar::-webkit-scrollbar { display: none; }
+.daily-chip { background: var(--card); color: var(--dm); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; font-size: 11px; cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: all 0.15s; }
+.daily-chip:hover { color: var(--g); border-color: var(--g); }
+.daily-chip.time-skip { color: var(--g); border-color: rgba(212, 180, 118, 0.45); background: rgba(212, 180, 118, 0.1); }
+.daily-chip:disabled { opacity: 0.45; cursor: not-allowed; }
 .action-inner { max-width: 780px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
 .mode-btn { padding: 8px 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--g); font-size: 12px; cursor: pointer; white-space: nowrap; }
 .mode-btn.intent { border-color: var(--intent); color: var(--intent); background: rgba(198, 165, 255, 0.14); }

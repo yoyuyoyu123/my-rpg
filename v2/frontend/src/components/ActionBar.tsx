@@ -4,12 +4,23 @@ interface Props {
   value: string;
   mode: 'action' | 'intent';
   busy: boolean;
+  dailyActions?: string[];
   onChange: (val: string) => void;
   onToggleMode: () => void;
   onSend: () => void;
+  onQuickSend?: (text: string) => void;
 }
 
-export const ActionBar: React.FC<Props> = ({ value, mode, busy, onChange, onToggleMode, onSend }) => {
+export const ActionBar: React.FC<Props> = ({
+  value,
+  mode,
+  busy,
+  dailyActions = [],
+  onChange,
+  onToggleMode,
+  onSend,
+  onQuickSend,
+}) => {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -19,6 +30,30 @@ export const ActionBar: React.FC<Props> = ({ value, mode, busy, onChange, onTogg
 
   return (
     <div className="action-bar">
+      {onQuickSend && (
+        <div className="quick-daily-bar">
+          <button
+            type="button"
+            className="daily-chip time-skip"
+            disabled={busy}
+            onClick={() => onQuickSend('我决定直接快进，一觉睡到天亮进入第二天，看看有什么新变化')}
+            title="触发热奈特省略模式，直接跨过等待时间"
+          >
+            ⏭ 跳到明天
+          </button>
+          {dailyActions.slice(0, 6).map((act) => (
+            <button
+              key={act}
+              type="button"
+              className="daily-chip"
+              disabled={busy}
+              onClick={() => onQuickSend(`我打算去${act}`)}
+            >
+              {act}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="action-inner">
         <button
           type="button"

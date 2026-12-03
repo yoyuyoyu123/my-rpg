@@ -231,6 +231,54 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
     }
   };
 
+  const handleRandomQuickStart = async () => {
+    if (!worlds.length || loading) return;
+    setLoading(true);
+    setError('');
+    try {
+      const w = worlds[Math.floor(Math.random() * worlds.length)];
+      const randTones = ['爽快热血', '欢乐搞笑', '温馨日常', '市井烟火'];
+      const pickedTone = randTones[Math.floor(Math.random() * randTones.length)];
+      const nativeAttrs = Object.fromEntries((w.schema?.attrs || ['体魄', '灵巧', '心智', '社交']).map((a) => [a, 3]));
+      const bundle = await createSession({
+        world_id: w.id,
+        world_name: w.name,
+        custom_brief: '',
+        entry_mode: Math.random() < 0.55 ? 'trans' : 'native',
+        start_mode: 'fresh',
+        isekai_trope: '',
+        tone: pickedTone,
+        rating,
+        pace,
+        narrative_style: narrativeStyle,
+        custom_attrs: nativeAttrs,
+        solo_mode: soloMode,
+        ruleset_id: rulesetId,
+        card: {
+          id: 'quick_rand',
+          title: `${w.name}·随机新号`,
+          protagonist_name: protagName.trim() || '林昼',
+          identity: `刚踏入${w.name}的自由新人`,
+          location: `${w.name}·起点`,
+          opening_hook: `以${pickedTone}的氛围，从零开始你在${w.name}的全新旅程。`,
+          starting_items: [],
+          currency_name: w.schema?.currency || '金币',
+          currency_amount: w.schema?.currency_amt || 20,
+          talent: '',
+          skill: { name: '', category: '', realm: '', proficiency: 0, coefficient: 1, description: '' },
+          npc: { name: '', role: '', speaking_style: '', micro_status: '' },
+          hidden_endings: [],
+          research_basis: '1.0 一键随机快速开局',
+        },
+      });
+      onSessionReady(bundle, true);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleImportModuleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -545,6 +593,9 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
       <div className="sz-row">
         <button type="button" className="btn primary" style={{ padding: '9px 18px', fontSize: 14 }} disabled={loading} onClick={() => void handleQuickQAStart()}>
           {loading ? '正在进入开局问答…' : '☁️ 一切从简 · 直接开局问答（初版 1.0 手感）'}
+        </button>
+        <button type="button" className="btn" style={{ padding: '9px 14px', fontSize: 13 }} disabled={loading || !worlds.length} onClick={() => void handleRandomQuickStart()}>
+          🎲 随机快速开局
         </button>
         <button type="button" className="btn" style={{ padding: '9px 14px', fontSize: 13 }} disabled={loading} onClick={handleGenerate}>
           {loading ? '正在抽样开局卡…' : cards.length ? '🎲 重抽 3 张开局卡' : '✨ 生成 3 张开局锚定卡'}

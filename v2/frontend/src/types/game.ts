@@ -6,6 +6,7 @@ export interface WorldMeta {
   skill_label: string;
   card: { icon?: string; description?: string; tag?: string };
   presets: Array<{ id: string; name: string; note?: string }>;
+  daily?: string[];
   schema?: { attrs: string[]; res: Record<string, number>; currency: string; currency_amt: number };
 }
 
