@@ -24,8 +24,11 @@ from app.engine.webnovel_blueprints import (
     create_custom_blueprint,
     delete_custom_blueprint,
     ensure_blueprints_seeded,
+    corpus_works,
+    get_blueprint,
     increment_blueprint_usage,
     list_blueprints_summary,
+    load_trope_atoms,
 )
 from app.llm import PROVIDERS, get_api_key, llm_client
 from app.research_loader import load_research_works, load_worlds
@@ -270,6 +273,24 @@ def api_create_blueprint(req: CreateBlueprintReq) -> dict[str, Any]:
         upgrade=req.upgrade,
         anti_patterns=req.anti_patterns,
     )
+
+
+@app.get("/api/v2/blueprints/{blueprint_id}")
+def api_blueprint_detail(blueprint_id: str) -> dict[str, Any]:
+    bp = get_blueprint(blueprint_id)
+    if not bp:
+        raise HTTPException(404, "蓝图不存在")
+    keys = ("title", "region", "confidence", "genre_family", "logline", "golden_finger", "opening_hook",
+            "reader_promise", "shuang_example", "villain_ladder", "volumes", "map_change_trigger", "pacing",
+            "signature_beats", "anti_patterns")
+    bp["source_works"] = [{k: w.get(k) for k in keys} for w in corpus_works(bp)]
+    return bp
+
+
+@app.get("/api/v2/trope-atoms")
+def api_trope_atoms(kind: str = "") -> list[dict[str, Any]]:
+    """拆书套路原子库：golden_finger | opening_hook | shuang | obstacle | npc | chapter_hook | genre_family ..."""
+    return load_trope_atoms(kind)
 
 
 @app.delete("/api/v2/blueprints/{blueprint_id}")

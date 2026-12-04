@@ -462,7 +462,7 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
         const visibleBps = blueprints.filter((b) => {
           if (bpCat && (b.category || '通用经典') !== bpCat) return false;
           if (qLow) {
-            const hay = `${b.name} ${b.category || ''} ${b.summary} ${(b.references || []).join(' ')}`.toLowerCase();
+            const hay = `${b.name} ${b.category || ''} ${b.summary} ${(b.references || []).join(' ')} ${(b.source_titles || []).join(' ')}`.toLowerCase();
             if (!hay.includes(qLow)) return false;
           }
           return true;
@@ -472,7 +472,7 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
           <div className="hud-box" style={{ marginBottom: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
               <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--g)' }}>
-                📖 网文蓝图数据库（已收录 {blueprints.length} 套中日经典套路 · 自动关联 551 部作品库）
+                📖 网文蓝图数据库（{blueprints.length} 套 · 基于逐部拆书自底向上聚类，可追溯源作品）
               </span>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input
@@ -539,6 +539,26 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
                 {activeBp.stages && (
                   <div style={{ color: 'var(--g)' }}>
                     四阶循环：{activeBp.stages.buildup} → {activeBp.stages.obstacle} → {activeBp.stages.payoff} → {activeBp.stages.upgrade}
+                  </div>
+                )}
+                {(activeBp.source_titles || []).length > 0 && (
+                  <div style={{ marginTop: 4 }}>
+                    🔍 拆书来源（{activeBp.source_titles!.length} 部）：{activeBp.source_titles!.map((t) => `《${t}》`).join(' ')}
+                  </div>
+                )}
+                {activeBp.atoms && (
+                  <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                    {([
+                      ['golden_fingers', '金手指'],
+                      ['opening_hooks', '开局钩子'],
+                      ['shuang', '爽点'],
+                      ['obstacles', '阻力'],
+                      ['chapter_hooks', '章末钩子'],
+                    ] as const).flatMap(([k, label]) =>
+                      (activeBp.atoms?.[k] || []).slice(0, 3).map((v) => (
+                        <span key={`${k}-${v}`} className="pill" title={label}>{label}·{v}</span>
+                      )),
+                    )}
                   </div>
                 )}
               </div>

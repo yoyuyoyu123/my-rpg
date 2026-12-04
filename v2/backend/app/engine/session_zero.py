@@ -10,7 +10,7 @@ import uuid
 from typing import Any
 
 from app.engine.v1_assets import RATING_DIRECTIVES, TONE_DEFS, get_world_expansion, sample_orthogonal_recipe
-from app.engine.webnovel_blueprints import get_blueprint
+from app.engine.webnovel_blueprints import get_blueprint, match_blueprint, opening_golden_chapters_hint
 from app.llm import llm_client
 from app.research_loader import get_world, sample_research_inspirations
 
@@ -123,11 +123,18 @@ async def generate_anchor_cards(
         extra_constraints.append(f"指定基调：{tone.strip()}" + (f"（{tdef}）" if tdef else ""))
     if rating.strip() and rating.strip() in RATING_DIRECTIVES:
         extra_constraints.append(RATING_DIRECTIVES[rating.strip()])
-    if blueprint_id.strip():
-        bp = get_blueprint(blueprint_id.strip())
-        if bp:
-            refs = "、".join(bp.get("references") or [])
-            extra_constraints.append(f"指定网文结构蓝图：《{bp['name']}》（参考：{refs}）——{bp.get('summary', '')}")
+    bp = get_blueprint(blueprint_id.strip()) if blueprint_id.strip() else None
+    if bp:
+        refs = "、".join(bp.get("references") or [])
+        extra_constraints.append(f"指定网文结构蓝图：《{bp['name']}》（参考：{refs}）——{bp.get('summary', '')}")
+    else:
+        bp = match_blueprint({
+            "world_id": world_id, "world_name": display_name, "tone": tone, "custom_brief": custom_brief,
+            "selected_tags": tags, "narrative_structure": ns, "isekai_trope": isekai_trope, "entry_mode": entry_mode,
+        })
+    golden_block = opening_golden_chapters_hint(bp) if bp else ""
+    if golden_block:
+        extra_constraints.append(golden_block)
     recipe = sample_orthogonal_recipe(
         world_id=world_id,
         seed_text=f"{uuid.uuid4().hex[:8]}|{custom_brief}|{tone}",

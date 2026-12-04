@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import random
 import uuid
 from pathlib import Path
 from typing import Any
@@ -16,12 +17,95 @@ from app.db import dumps, get_conn, init_db, loads, utcnow_iso
 from app.research_loader import load_research_works
 
 BLUEPRINTS_SEED_PATH = Path(__file__).resolve().parents[1] / "data" / "webnovel_blueprints.json"
+CORPUS_BLUEPRINTS_PATH = Path(__file__).resolve().parents[1] / "data" / "webnovel_blueprints_corpus.json"
+TEARDOWNS_PATH = Path(__file__).resolve().parents[1] / "data" / "webnovel_teardowns.json"
+TROPE_ATOMS_PATH = Path(__file__).resolve().parents[1] / "data" / "trope_atoms.json"
 
 STAGE_ORDER = ("buildup", "obstacle", "payoff", "upgrade")
 OBSTACLE_HINTS = ("冲突", "挑衅", "围攻", "危机", "查案", "调查", "潜入", "对质", "试炼", "比武", "袭击", "踢馆", "陷害")
 PAYOFF_HINTS = ("反击", "底牌", "大招", "打脸", "破案", "突破", "斩", "碾压", "揭穿", "秒杀", "爆兵", "摊牌", "翻盘")
 
+# 职业写手章末钩子 6 型（拆书受控词表）
+CHAPTER_HOOK_GUIDE = {
+    "动作截断": "在动作最紧的一拍收住（刀落未落/门推开一半），下一回合再揭晓结果。",
+    "信息炸弹": "结尾抛出一条颠覆认知的新信息（身份、真相、名单上的名字）。",
+    "身份/地位威胁": "结尾让主角的身份、地位或珍视之物受到明确威胁。",
+    "更大危机预告": "结尾露出更大一级敌人/灾变的影子，抬高后续期待。",
+    "悬疑反常细节": "结尾落在一个说不通的具体细节上（多出的脚印、对不上的时间）。",
+    "奖励预告": "结尾预告即将到手的宝物/突破/名望，勾起收获期待。",
+}
+VILLAIN_TIERS = (("fodder", "炮灰"), ("elite", "精英/阶段Boss"), ("arc_boss", "卷Boss"), ("final", "幕后终极"))
+CYCLES_PER_VOLUME = 3
+
 _SEEDED_ONCE = False
+_TEARDOWNS: dict[str, dict[str, Any]] | None = None
+_ATOMS: list[dict[str, Any]] | None = None
+
+
+def load_teardowns() -> dict[str, dict[str, Any]]:
+    """Per-work structural teardowns (professional outline methodology), keyed by research work id."""
+    global _TEARDOWNS
+    if _TEARDOWNS is None:
+        try:
+            rows = json.loads(TEARDOWNS_PATH.read_text(encoding="utf-8"))
+            _TEARDOWNS = {str(w["id"]): w for w in rows if isinstance(w, dict) and w.get("id")}
+        except Exception:
+            _TEARDOWNS = {}
+    return _TEARDOWNS
+
+
+def load_trope_atoms(kind: str = "") -> list[dict[str, Any]]:
+    global _ATOMS
+    if _ATOMS is None:
+        try:
+            _ATOMS = json.loads(TROPE_ATOMS_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            _ATOMS = []
+    return [a for a in _ATOMS if not kind or a.get("kind") == kind]
+
+
+def _top(values: list[str], n: int) -> list[str]:
+    counts: dict[str, int] = {}
+    for v in values:
+        if v and not str(v).startswith("其他:"):
+            counts[v] = counts.get(v, 0) + 1
+    return [k for k, _ in sorted(counts.items(), key=lambda kv: -kv[1])][:n]
+
+
+def _derive_corpus(match_tags: list[str], references: list[str], limit: int = 8) -> dict[str, Any]:
+    """Links a hand-authored blueprint to real teardowns (title refs first, then tag hits in genre/logline)."""
+    tds = list(load_teardowns().values())
+    if not tds:
+        return {}
+    refs = [str(r).strip() for r in references if str(r).strip()]
+    tags = [str(t).strip() for t in match_tags if len(str(t).strip()) >= 2]
+    scored: list[tuple[int, dict[str, Any]]] = []
+    for w in tds:
+        title = str(w.get("title") or "")
+        blob = f"{w.get('genre_family', '')} {w.get('logline', '')} {' '.join(w.get('shuang_types') or [])}"
+        score = sum(20 for r in refs if r and (r in title or title in r))
+        score += sum(2 for t in tags if t in blob)
+        if score >= 4:
+            scored.append((score, w))
+    scored.sort(key=lambda x: -x[0])
+    ws = [w for _, w in scored[:limit]]
+    if not ws:
+        return {}
+    return {
+        "source_work_ids": [w["id"] for w in ws],
+        "source_titles": [w["title"] for w in ws],
+        "golden_fingers": _top([w["golden_finger"]["type"] for w in ws], 4),
+        "opening_hooks": _top([w["opening_hook"]["type"] for w in ws], 4),
+        "shuang": _top([s for w in ws for s in w.get("shuang_types") or []], 6),
+        "obstacles": _top([s for w in ws for s in w.get("obstacle_types") or []], 6),
+        "chapter_hooks": _top([s for w in ws for s in (w.get("pacing") or {}).get("chapter_hooks") or []], 4),
+        "npc_archetypes": _top([s for w in ws for s in w.get("npc_archetypes") or []], 6),
+    }
+
+
+def corpus_works(bp: dict[str, Any]) -> list[dict[str, Any]]:
+    tds = load_teardowns()
+    return [tds[i] for i in ((bp.get("corpus") or {}).get("source_work_ids") or []) if i in tds]
 
 
 def _link_research_works(match_tags: list[str], references: list[str], limit: int = 5) -> list[dict[str, str]]:
@@ -71,36 +155,42 @@ def ensure_blueprints_seeded(force: bool = False) -> int:
     if _SEEDED_ONCE and not force:
         return 0
     init_db()
-    if not BLUEPRINTS_SEED_PATH.exists():
-        _SEEDED_ONCE = True
-        return 0
-    try:
-        seeds = json.loads(BLUEPRINTS_SEED_PATH.read_text(encoding="utf-8"))
-    except Exception:
+    seeds: list[Any] = []
+    for path in (BLUEPRINTS_SEED_PATH, CORPUS_BLUEPRINTS_PATH):
+        if not path.exists():
+            continue
+        try:
+            seeds.extend(json.loads(path.read_text(encoding="utf-8")))
+        except Exception:
+            continue
+    if not seeds:
         _SEEDED_ONCE = True
         return 0
 
     now = utcnow_iso()
     inserted = 0
     with get_conn() as conn:
-        existing_ids = {
-            r["id"] for r in conn.execute("SELECT id FROM webnovel_blueprints WHERE builtin = 1").fetchall()
+        existing = {
+            r["id"]: r["corpus_json"]
+            for r in conn.execute("SELECT id, corpus_json FROM webnovel_blueprints WHERE builtin = 1").fetchall()
         }
         for bp in seeds:
             if not isinstance(bp, dict) or not bp.get("id"):
                 continue
             bp_id = str(bp["id"]).strip()
-            if bp_id in existing_ids and not force:
+            # Re-seed when forced, new, or an old row predates the teardown corpus
+            if bp_id in existing and not force and loads(existing[bp_id], {}):
                 continue
             linked = _link_research_works(bp.get("match_tags") or [], bp.get("references") or [], limit=5)
+            corpus = bp.get("corpus") or _derive_corpus(bp.get("match_tags") or [], bp.get("references") or [])
             conn.execute(
                 """
                 INSERT INTO webnovel_blueprints (
                     id, name, category, region, icon, summary,
                     references_json, match_worlds_json, match_tags_json,
-                    stages_json, anti_patterns_json, linked_works_json,
+                    stages_json, anti_patterns_json, linked_works_json, corpus_json,
                     builtin, usage_count, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     name=excluded.name,
                     category=excluded.category,
@@ -113,6 +203,7 @@ def ensure_blueprints_seeded(force: bool = False) -> int:
                     stages_json=excluded.stages_json,
                     anti_patterns_json=excluded.anti_patterns_json,
                     linked_works_json=excluded.linked_works_json,
+                    corpus_json=excluded.corpus_json,
                     updated_at=excluded.updated_at
                 """,
                 (
@@ -128,6 +219,7 @@ def ensure_blueprints_seeded(force: bool = False) -> int:
                     dumps(bp.get("stages") or {}),
                     dumps(bp.get("anti_patterns") or []),
                     dumps(linked),
+                    dumps(corpus),
                     now,
                     now,
                 ),
@@ -151,6 +243,7 @@ def _row_to_blueprint(row: Any) -> dict[str, Any]:
         "stages": loads(row["stages_json"], {}),
         "anti_patterns": loads(row["anti_patterns_json"], []),
         "linked_works": loads(row["linked_works_json"], []),
+        "corpus": loads(row["corpus_json"], {}) if "corpus_json" in row.keys() else {},
         "builtin": bool(row["builtin"]),
         "usage_count": int(row["usage_count"] or 0),
     }
@@ -186,6 +279,7 @@ def query_blueprints(q: str = "", category: str = "", region: str = "") -> list[
                 " ".join(bp.get("references") or []),
                 " ".join(bp.get("match_tags") or []),
                 " ".join(w.get("title", "") for w in (bp.get("linked_works") or [])),
+                " ".join((bp.get("corpus") or {}).get("source_titles") or []),
             ]).lower()
             if q_low not in hay:
                 continue
@@ -210,6 +304,11 @@ def list_blueprints_summary(q: str = "", category: str = "", region: str = "") -
             },
             "linked_works_count": len(bp.get("linked_works") or []),
             "linked_works": (bp.get("linked_works") or [])[:3],
+            "source_titles": ((bp.get("corpus") or {}).get("source_titles") or [])[:12],
+            "atoms": {
+                k: (bp.get("corpus") or {}).get(k) or []
+                for k in ("golden_fingers", "opening_hooks", "shuang", "obstacles", "chapter_hooks", "npc_archetypes")
+            },
             "builtin": bool(bp.get("builtin", True)),
             "usage_count": int(bp.get("usage_count") or 0),
         }
@@ -274,6 +373,7 @@ def create_custom_blueprint(
         },
     }
     linked = _link_research_works(tags + [clean_name], refs, limit=5)
+    corpus = _derive_corpus(tags + [clean_name], refs)
     now = utcnow_iso()
     with get_conn() as conn:
         conn.execute(
@@ -281,14 +381,14 @@ def create_custom_blueprint(
             INSERT INTO webnovel_blueprints (
                 id, name, category, region, icon, summary,
                 references_json, match_worlds_json, match_tags_json,
-                stages_json, anti_patterns_json, linked_works_json,
+                stages_json, anti_patterns_json, linked_works_json, corpus_json,
                 builtin, usage_count, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)
             """,
             (
                 bp_id, clean_name, category.strip()[:20] or "自定义流派", region.strip()[:20] or "自定义",
                 icon.strip()[:8] or "✨", summary.strip()[:200] or f"{clean_name}四阶段循环蓝图",
-                dumps(refs), dumps(worlds), dumps(tags), dumps(stages), dumps(antis), dumps(linked),
+                dumps(refs), dumps(worlds), dumps(tags), dumps(stages), dumps(antis), dumps(linked), dumps(corpus),
                 now, now,
             ),
         )
@@ -360,10 +460,40 @@ def match_blueprint(intent: dict[str, Any], state: dict[str, Any] | None = None)
         for ref in bp.get("references") or []:
             if ref.lower() in blob:
                 score += 10
+        for title in (bp.get("corpus") or {}).get("source_titles") or []:
+            if len(title) >= 2 and title.lower() in blob:
+                score += 10
+        for atom in ((bp.get("corpus") or {}).get("golden_fingers") or [])[:2]:
+            head = atom.split("(")[0].split("/")[0]
+            if len(head) >= 2 and head in blob:
+                score += 3
         if score > best_score:
             best_score = score
             best = bp
     return best
+
+
+def opening_golden_chapters_hint(bp: dict[str, Any]) -> str:
+    """黄金三章参照：从蓝图源作品抽取开局钩子类型 + 1 部作品的前三章功能（只借结构）。"""
+    works = [w for w in corpus_works(bp) if w.get("confidence") != "low"]
+    corpus = bp.get("corpus") or {}
+    hooks = corpus.get("opening_hooks") or []
+    gfs = corpus.get("golden_fingers") or []
+    if not works and not hooks:
+        return ""
+    lines = [f"【拆书·黄金三章参照（蓝图《{bp.get('name', '')}》，只借结构，严禁照搬原作人名地名）】"]
+    if hooks:
+        lines.append(f"- 本流派高频开局钩子：{'、'.join(hooks[:3])}；3 张卡尽量各用不同钩子类型")
+    if gfs:
+        lines.append(f"- 高频金手指：{'、'.join(gfs[:3])}；金手指必须写明限制/代价与成长性")
+    if works:
+        w = random.choice(works[:6])
+        first3 = [str(x)[:60] for x in ((w.get("opening_hook") or {}).get("first3") or [])[:3]]
+        if first3:
+            lines.append(f"- 《{w.get('title', '')}》前三章功能：" + " / ".join(first3))
+        if w.get("reader_promise"):
+            lines.append(f"- 读者期待（Promise）范例：{str(w['reader_promise'])[:80]}")
+    return "\n".join(lines)
 
 
 def init_arc_loop(intent: dict[str, Any], state: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -432,7 +562,9 @@ def step_arc_loop(
     arc["stage_label"] = stage_label
 
     cycle = int(arc.get("cycle") or 1)
-    header = f"📖 网文蓝图库《{bp['name']}》第{cycle}轮 · {stage_label}"
+    volume = (cycle - 1) // CYCLES_PER_VOLUME + 1
+    arc["volume"] = volume
+    header = f"📖 网文蓝图库《{bp['name']}》第{volume}卷·第{cycle}轮 · {stage_label}"
     anti_line = ""
     antis = bp.get("anti_patterns") or []
     if antis:
@@ -456,13 +588,82 @@ def step_arc_loop(
         if stage_cfg.get("writer")
         else ""
     )
+    beat = corpus_beat(bp, stage=stage, cycle=cycle, turn_no=turn_no)
+    if beat.get("adjudicator") and adj_note:
+        adj_note += "\n" + beat["adjudicator"]
+    if beat.get("writer") and writer_note:
+        writer_note += "\n" + beat["writer"]
 
     return {
         "blueprint_id": bp["id"],
         "blueprint_name": bp["name"],
         "cycle": cycle,
+        "volume": volume,
         "stage": stage,
         "stage_label": stage_label,
+        "villain_tier": beat.get("villain_tier", ""),
+        "chapter_hook": beat.get("chapter_hook", ""),
+        "source_work": beat.get("source_work", ""),
         "adjudicator_note": adj_note,
         "writer_note": writer_note,
     }
+
+
+def villain_tier_for(cycle: int) -> tuple[str, str]:
+    """炮灰→精英→卷Boss 逐卷循环；第4卷起卷末才允许幕后终极露面。"""
+    volume = (cycle - 1) // CYCLES_PER_VOLUME + 1
+    pos = (cycle - 1) % CYCLES_PER_VOLUME  # 0,1,2 within volume
+    if pos == CYCLES_PER_VOLUME - 1 and volume >= 4:
+        return VILLAIN_TIERS[3]
+    return VILLAIN_TIERS[min(pos, 2)]
+
+
+def corpus_beat(bp: dict[str, Any], *, stage: str, cycle: int, turn_no: int) -> dict[str, str]:
+    """Picks one concrete, traceable beat from the blueprint's teardown source works for this stage."""
+    works = corpus_works(bp)
+    corpus = bp.get("corpus") or {}
+    hooks = [h for h in (corpus.get("chapter_hooks") or []) if h in CHAPTER_HOOK_GUIDE] or list(CHAPTER_HOOK_GUIDE)
+    hook = hooks[turn_no % len(hooks)]
+    tier_key, tier_label = villain_tier_for(cycle)
+    out = {
+        "chapter_hook": hook,
+        "villain_tier": tier_label,
+        "writer": f"【章末钩子·{hook}】{CHAPTER_HOOK_GUIDE[hook]}",
+    }
+    if not works:
+        return out
+    w = works[(cycle + turn_no) % len(works)]
+    title = str(w.get("title") or "")
+    out["source_work"] = title
+    note = ""
+    if stage == "buildup":
+        beats = w.get("signature_beats") or []
+        gf = w.get("golden_finger") or {}
+        if beats:
+            note = f"招牌桥段可借：{beats[cycle % len(beats)][:90]}"
+        if gf.get("limit_cost"):
+            note += f"｜金手指要有代价（原作：{str(gf['limit_cost'])[:50]}）"
+    elif stage == "obstacle":
+        obs = corpus.get("obstacles") or w.get("obstacle_types") or []
+        ob = obs[(cycle - 1) % len(obs)] if obs else "势力围剿"
+        vl = str((w.get("villain_ladder") or {}).get(tier_key) or "")[:60]
+        note = f"本轮阻力类型「{ob}」，敌人层级「{tier_label}」" + (f"（原作该层级：{vl}）" if vl else "")
+    elif stage == "payoff":
+        shs = corpus.get("shuang") or w.get("shuang_types") or []
+        sh = shs[(cycle - 1) % len(shs)] if shs else "打脸"
+        se = w.get("shuang_example") or {}
+        note = (
+            f"本轮爽点「{sh}」，按 铺垫→冲突→爆发→震骇 四步兑现"
+            + (f"（原作范例：{str(se.get('setup', ''))[:36]}→{str(se.get('burst', ''))[:44]}→{str(se.get('reaction', ''))[:36]}）" if se else "")
+        )
+    elif stage == "upgrade":
+        vols = w.get("volumes") or []
+        if vols:
+            v = vols[(cycle - 1) // CYCLES_PER_VOLUME % len(vols)]
+            if (cycle - 1) % CYCLES_PER_VOLUME == CYCLES_PER_VOLUME - 1:
+                note = f"本卷收束换图：卷末钩子参照「{str(v.get('exit_hook', ''))[:60]}」，换图动机：{str(w.get('map_change_trigger', ''))[:50]}"
+            else:
+                note = f"小结算不换图：消化收获，为本卷高潮蓄力（原作本卷高潮：{str(v.get('climax', ''))[:50]}）"
+    if note:
+        out["adjudicator"] = f"  ↳ 拆书参照《{title}》（只借结构，严禁照搬原作人名地名）：{note}"
+    return out

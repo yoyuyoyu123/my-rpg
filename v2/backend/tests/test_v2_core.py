@@ -605,3 +605,51 @@ def test_webnovel_blueprints_4stage_loop():
 
     c4 = pre_turn_fsm(state=st, intent=intent, npcs=[], player_input="出发前往星际新舞台", turn_no=4, pacing_speed="fast")
     assert c4["arc_loop"]["stage"] == "buildup" and c4["arc_loop"]["cycle"] == 2
+
+
+def test_teardown_corpus_blueprints_and_beats():
+    from app.engine.webnovel_blueprints import (
+        corpus_beat,
+        corpus_works,
+        ensure_blueprints_seeded,
+        get_blueprint,
+        load_teardowns,
+        load_trope_atoms,
+        opening_golden_chapters_hint,
+        step_arc_loop,
+        villain_tier_for,
+    )
+
+    tds = load_teardowns()
+    assert len(tds) >= 100
+    assert any(w["title"] == "凡人修仙传" for w in tds.values())
+    assert {a["kind"] for a in load_trope_atoms()} >= {"golden_finger", "opening_hook", "shuang", "obstacle"}
+
+    ensure_blueprints_seeded(force=True)
+    bp = get_blueprint("c_xianxia_artifact")
+    assert bp and "凡人修仙传" in bp["corpus"]["source_titles"]
+    assert corpus_works(bp)
+    # Hand-written legacy blueprints are now linked to real teardowns too
+    assert get_blueprint("mystic_persona")["corpus"].get("source_titles")
+
+    # Villain ladder escalates within a volume; final boss only from volume 4
+    assert villain_tier_for(1)[1] == "炮灰"
+    assert villain_tier_for(3)[1] == "卷Boss"
+    assert villain_tier_for(12)[1] == "幕后终极"
+
+    beat = corpus_beat(bp, stage="payoff", cycle=1, turn_no=3)
+    assert beat["source_work"] and "严禁照搬" in beat["adjudicator"]
+    assert beat["chapter_hook"] and "章末钩子" in beat["writer"]
+    assert "黄金三章" in opening_golden_chapters_hint(bp)
+
+    arc = {"blueprint_id": "c_xianxia_artifact", "stage": "obstacle", "cycle": 1, "turns_in_stage": 0}
+    ctx = step_arc_loop(arc=arc, intent={}, state={}, player_input="底牌反击", turn_no=2,
+                        potential=0.7, has_encounter=False, forced_reward=False)
+    assert ctx["stage"] == "payoff" and ctx["volume"] == 1
+    assert "拆书参照" in ctx["adjudicator_note"]
+
+    client = TestClient(app)
+    detail = client.get("/api/v2/blueprints/c_xianxia_artifact").json()
+    assert detail["source_works"] and detail["source_works"][0]["volumes"]
+    assert client.get("/api/v2/trope-atoms?kind=shuang").json()
+    assert len(client.get("/api/v2/blueprints").json()) >= 60

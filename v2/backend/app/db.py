@@ -114,6 +114,9 @@ def init_db(db_path: Path = DB_PATH) -> None:
             CREATE INDEX IF NOT EXISTS ix_blueprints_cat ON webnovel_blueprints(category, builtin);
             """
         )
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(webnovel_blueprints)").fetchall()}
+        if "corpus_json" not in cols:
+            conn.execute("ALTER TABLE webnovel_blueprints ADD COLUMN corpus_json TEXT NOT NULL DEFAULT '{}'")
 
 
 def dumps(obj: Any) -> str:

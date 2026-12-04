@@ -77,6 +77,8 @@ export interface WebnovelBlueprintSummary {
   stages?: Record<string, string>;
   linked_works_count?: number;
   linked_works?: Array<{ title: string; region: string; protagonist_role: string; narrative_features: string }>;
+  source_titles?: string[];
+  atoms?: Record<'golden_fingers' | 'opening_hooks' | 'shuang' | 'obstacles' | 'chapter_hooks' | 'npc_archetypes', string[]>;
   builtin?: boolean;
   usage_count?: number;
 }
