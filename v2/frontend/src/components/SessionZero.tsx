@@ -42,6 +42,24 @@ const WORLD_BUILDER_AXES: Array<{ key: string; label: string; options: string[] 
 
 const OPENING_MODES = ['随机', '平静日常切入', '戏剧性切入', '经典问答建角'];
 
+const Section: React.FC<{ n: number; title: string; hint?: string; open?: boolean; children: React.ReactNode }> = ({ n, title, hint, open, children }) => (
+  <details className="sz-section" open={open}>
+    <summary className="sz-section-head">
+      <span className="sz-step">{n}</span>
+      <span className="sz-section-title">{title}</span>
+      {hint && <span className="sz-section-hint">{hint}</span>}
+    </summary>
+    <div className="sz-section-body">{children}</div>
+  </details>
+);
+
+const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <label className="sz-field">
+    <span className="sz-field-label">{label}</span>
+    {children}
+  </label>
+);
+
 export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle, onSessionReady, onLoadSession }) => {
   const [worldId, setWorldId] = useState<string>('wuxia');
   const [presetId, setPresetId] = useState<string>('');
@@ -324,292 +342,251 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
     }
   };
 
+  const activeBp = blueprints.find((b) => b.id === blueprintId);
+  const bpCats = Array.from(new Set(blueprints.map((b) => b.category || '通用经典')));
+  const visibleBps = blueprints.filter((b) => {
+    if (bpCat && (b.category || '通用经典') !== bpCat) return false;
+    const q = bpSearch.trim().toLowerCase();
+    if (!q) return true;
+    return `${b.name} ${b.category || ''} ${b.summary} ${(b.references || []).join(' ')} ${(b.source_titles || []).join(' ')}`.toLowerCase().includes(q);
+  });
+  const isTrans = entryMode !== 'native';
+  const tropeLabel: Record<string, string> = {
+    underworld: '⚖️ 地府轮回·带记忆投胎', goddess: '🕊️ 面见神明·挑外挂', summon: '👑 王宫召唤·测废逆袭',
+    world_voice: '⚡ 世界之声·独有技能', game_shutdown: '🎮 停服穿越·真身降临', '': '🎲 自由穿越（现实异象跨界）',
+  };
+
   return (
     <div className="sz-wrap">
-      <h1 className="sz-title">无界 2.0 · Session Zero 开局锚定</h1>
-      <p className="sz-sub">从 551 部中日网文/轻小说/漫画研究库与 17 维 688 标签自由组合，10 秒锁定「我是谁、我在哪、兜里有什么、眼前发生什么」。</p>
+      <h1 className="sz-title">无界 2.0 · 开局设定</h1>
+      <p className="sz-sub">三步搞定：选世界 → 定玩法 → （可选）挑网文蓝图，然后点底部按钮开局。</p>
 
       {sessions.length > 0 && (
-        <div className="hud-box" style={{ marginBottom: 16 }}>
-          <h4>▸ 继续已有进度</h4>
-          <div className="sz-row" style={{ marginBottom: 0 }}>
-            {sessions.slice(0, 6).map((s) => (
-              <button key={s.id} className="btn" onClick={() => onLoadSession(s.id)}>
-                {s.title} · 第 {s.turn_no + 1} 回合
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="world-grid">
-        {worlds.map((w) => (
-          <button
-            key={w.id}
-            type="button"
-            className={`world-card ${worldId === w.id ? 'sel' : ''}`}
-            onClick={() => { setWorldId(w.id); setPresetId(w.presets?.[0]?.id || ''); }}
-          >
-            <div>{w.card?.icon || '✦'}</div>
-            <div className="w-name">{w.name}</div>
-            <div className="w-desc">{w.card?.description || w.family}</div>
-          </button>
-        ))}
-        <button
-          type="button"
-          className={`world-card ${worldId === '__custom__' ? 'sel' : ''}`}
-          onClick={() => { setWorldId('__custom__'); setPresetId(''); }}
-        >
-          <div>✨</div>
-          <div className="w-name">自定义世界</div>
-          <div className="w-desc">任意怪奇脑洞设定，自由组合 688 研究库标签</div>
-        </button>
-      </div>
-
-      {currentWorld && currentWorld.presets.length > 0 && (
-        <div className="sz-row">
-          <span style={{ fontSize: 12, color: 'var(--dm)' }}>特色玩法：</span>
-          {currentWorld.presets.map((p) => (
-            <button key={p.id} type="button" className={`btn ${presetId === p.id ? 'primary' : ''}`} onClick={() => setPresetId(p.id)}>
-              {p.name}
+        <div className="sz-resume">
+          <span className="sz-resume-label">继续进度</span>
+          {sessions.slice(0, 4).map((s) => (
+            <button key={s.id} className="btn" onClick={() => onLoadSession(s.id)} title={s.title}>
+              {s.title.slice(0, 14)} · 第{s.turn_no + 1}回合
             </button>
           ))}
         </div>
       )}
 
-      {worldId === '__custom__' && (
-        <div className="sz-row">
-          <input
-            className="sz-input"
-            style={{ maxWidth: 260 }}
-            placeholder="世界名称（如：倒悬盐海·自动售货机神域）"
-            value={customName}
-            onChange={(e) => setCustomName(e.target.value)}
-          />
-          <input
-            className="sz-input"
-            placeholder="核心设定（如：重力颠倒的盐晶海底城，神明是靠投币运作的古老自动售货机…）"
-            value={customBrief}
-            onChange={(e) => setCustomBrief(e.target.value)}
-          />
+      <Section n={1} title="选择世界" hint={worldId === '__custom__' ? '自定义世界' : currentWorld?.name || ''} open>
+        <div className="world-grid">
+          {worlds.map((w) => (
+            <button
+              key={w.id}
+              type="button"
+              className={`world-card ${worldId === w.id ? 'sel' : ''}`}
+              onClick={() => { setWorldId(w.id); setPresetId(w.presets?.[0]?.id || ''); }}
+            >
+              <div className="w-name">{w.card?.icon || '✦'} {w.name}</div>
+              <div className="w-desc">{w.card?.description || w.family}</div>
+            </button>
+          ))}
+          <button
+            type="button"
+            className={`world-card ${worldId === '__custom__' ? 'sel' : ''}`}
+            onClick={() => { setWorldId('__custom__'); setPresetId(''); }}
+          >
+            <div className="w-name">✨ 自定义世界</div>
+            <div className="w-desc">任意脑洞设定，自由组合研究库标签</div>
+          </button>
         </div>
-      )}
-
-      <div className="sz-row">
-        <span style={{ fontSize: 12, color: 'var(--dm)' }}>起步方式：</span>
-        {([['fresh', '🌱 白板新号（从零成长）'], ['preset', '🎭 预设身份（自带处境）']] as const).map(([val, label]) => (
-          <button key={val} type="button" className={`btn ${startMode === val ? 'primary' : ''}`} onClick={() => setStartMode(val)}>
-            {label}
-          </button>
-        ))}
-        <span style={{ fontSize: 12, color: 'var(--dm)', marginLeft: 8 }}>叙事尺度：</span>
-        {RATINGS.map((r) => (
-          <button key={r.val || 'def'} type="button" className={`btn ${rating === r.val ? 'primary' : ''}`} onClick={() => setRating(r.val)}>
-            {r.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="sz-row">
-        <span style={{ fontSize: 12, color: 'var(--dm)' }}>入场方式：</span>
-        {([['native', '🏠 本土土著'], ['trans', '🌀 异世界穿越'], ['game', '🎮 游戏化世界穿越']] as const).map(([val, label]) => (
-          <button key={val} type="button" className={`btn ${entryMode === val ? 'primary' : ''}`} onClick={() => setEntryMode(val)}>
-            {label}
-          </button>
-        ))}
-        <span style={{ fontSize: 12, color: 'var(--dm)', marginLeft: 8 }}>篇幅：</span>
-        {([['short', '短篇'], ['medium', '中篇（含隐藏结局）'], ['long', '长篇连载']] as const).map(([val, label]) => (
-          <button key={val} type="button" className={`btn ${pace === val ? 'primary' : ''}`} onClick={() => setPace(val)}>
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {entryMode !== 'native' && (
-        <>
+        {currentWorld && currentWorld.presets.length > 0 && (
           <div className="sz-row">
-            <span style={{ fontSize: 12, color: 'var(--g)' }}>🌀 穿越节奏：</span>
-            {([
-              ['detailed', '🌍 详细穿越（从现实世界玩起 · 多回合跨界）'],
-              ['fast', '⚡ 直接落地（首回合切入异界/中转）'],
-            ] as const).map(([val, label]) => (
-              <button key={val} type="button" className={`btn ${crossingMode === val ? 'primary' : ''}`} onClick={() => setCrossingMode(val)}>
-                {label}
+            <span className="sz-mini">特色玩法</span>
+            {currentWorld.presets.map((p) => (
+              <button key={p.id} type="button" className={`dtab ${presetId === p.id ? 'on' : ''}`} onClick={() => setPresetId(p.id)}>
+                {p.name}
               </button>
             ))}
           </div>
+        )}
+        {worldId === '__custom__' && (
           <div className="sz-row">
-            <span style={{ fontSize: 12, color: 'var(--g)' }}>✨ 经典网文 / 日轻穿越套路：</span>
-            {([
-              ['underworld', '⚖️ 地府轮回·带记忆投胎 (莽荒纪式)'],
-              ['goddess', '🕊️ 面见神明·挑外挂 (美好世界式)'],
-              ['summon', '👑 王宫召唤·测废逆袭 (盾勇/退队式)'],
-              ['world_voice', '⚡ 世界之声·独有技能 (史莱姆式)'],
-              ['game_shutdown', '🎮 停服穿越·真身降临 (骨王式)'],
-              ['', '🎲 自由穿越（现实异象跨界）'],
-            ] as const).map(([val, label]) => (
-              <button key={val || 'free'} type="button" className={`btn ${isekaiTrope === val ? 'primary' : ''}`} onClick={() => setIsekaiTrope(val)}>
-                {label}
-              </button>
-            ))}
+            <input className="sz-input" style={{ maxWidth: 260 }} placeholder="世界名称（如：倒悬盐海）" value={customName} onChange={(e) => setCustomName(e.target.value)} />
+            <input className="sz-input" placeholder="核心设定（如：重力颠倒的盐晶海底城，神明是投币自动售货机…）" value={customBrief} onChange={(e) => setCustomBrief(e.target.value)} />
           </div>
-        </>
-      )}
+        )}
+      </Section>
 
-      {blueprints.length > 0 && (() => {
-        const cats = Array.from(new Set(blueprints.map((b) => b.category || '通用经典')));
-        const qLow = bpSearch.trim().toLowerCase();
-        const visibleBps = blueprints.filter((b) => {
-          if (bpCat && (b.category || '通用经典') !== bpCat) return false;
-          if (qLow) {
-            const hay = `${b.name} ${b.category || ''} ${b.summary} ${(b.references || []).join(' ')} ${(b.source_titles || []).join(' ')}`.toLowerCase();
-            if (!hay.includes(qLow)) return false;
-          }
-          return true;
-        });
-        const activeBp = blueprints.find((b) => b.id === blueprintId);
-        return (
-          <div className="hud-box" style={{ marginBottom: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--g)' }}>
-                📖 网文蓝图数据库（{blueprints.length} 套 · 基于逐部拆书自底向上聚类，可追溯源作品）
-              </span>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <input
-                  className="sz-input"
-                  style={{ maxWidth: 180, padding: '4px 8px', fontSize: 12 }}
-                  placeholder="搜书名/套路（如：诡秘、无限）"
-                  value={bpSearch}
-                  onChange={(e) => setBpSearch(e.target.value)}
-                />
-                <button type="button" className="btn" onClick={() => setShowNewBp((v) => !v)}>
-                  {showNewBp ? '收起新建' : '＋ 新建蓝图'}
-                </button>
-              </div>
-            </div>
-            <div className="sz-row" style={{ marginBottom: 8 }}>
-              <button type="button" className={`btn ${bpCat === '' ? 'primary' : ''}`} onClick={() => setBpCat('')}>
-                全部 ({blueprints.length})
-              </button>
-              {cats.map((c) => (
-                <button key={c} type="button" className={`btn ${bpCat === c ? 'primary' : ''}`} onClick={() => setBpCat(c)}>
-                  {c}
-                </button>
+      <Section n={2} title="开局玩法" hint={`${startMode === 'fresh' ? '白板新号' : '预设身份'} · ${entryMode === 'native' ? '本土' : entryMode === 'trans' ? '穿越' : '游戏穿越'}`} open>
+        <div className="sz-fields">
+          <Field label="起步方式">
+            <select className="sz-select" value={startMode} onChange={(e) => setStartMode(e.target.value as 'fresh' | 'preset')}>
+              <option value="fresh">🌱 白板新号（从零成长）</option>
+              <option value="preset">🎭 预设身份（自带处境）</option>
+            </select>
+          </Field>
+          <Field label="入场方式">
+            <select className="sz-select" value={entryMode} onChange={(e) => setEntryMode(e.target.value as 'native' | 'trans' | 'game')}>
+              <option value="native">🏠 本土土著</option>
+              <option value="trans">🌀 异世界穿越</option>
+              <option value="game">🎮 游戏化世界穿越</option>
+            </select>
+          </Field>
+          <Field label="篇幅">
+            <select className="sz-select" value={pace} onChange={(e) => setPace(e.target.value as 'short' | 'medium' | 'long')}>
+              <option value="short">短篇</option>
+              <option value="medium">中篇（含隐藏结局）</option>
+              <option value="long">长篇连载</option>
+            </select>
+          </Field>
+          <Field label="叙事基调">
+            <select className="sz-select" value={tone} onChange={(e) => setTone(e.target.value)}>
+              {TONES.map((tn) => (
+                <option key={tn} value={tn === '随机' ? '' : tn}>{tn}</option>
               ))}
-            </div>
-            <div className="sz-row" style={{ marginBottom: activeBp || showNewBp ? 8 : 0 }}>
-              <button type="button" className={`btn ${blueprintId === '' ? 'primary' : ''}`} onClick={() => setBlueprintId('')}>
-                🎲 自动匹配
-              </button>
-              {visibleBps.map((bp) => (
-                <button
-                  key={bp.id}
-                  type="button"
-                  title={`${bp.references.join(' / ')}：${bp.summary}`}
-                  className={`btn ${blueprintId === bp.id ? 'primary' : ''}`}
-                  onClick={() => setBlueprintId(bp.id)}
-                >
-                  {bp.icon} {bp.name}
-                  {!bp.builtin && (
-                    <span
-                      style={{ marginLeft: 6, opacity: 0.7 }}
-                      title="删除自定义蓝图"
-                      onClick={async (e) => {
-                        e.stopPropagation();
-                        await deleteCustomBlueprint(bp.id);
-                        setBlueprints((prev) => prev.filter((x) => x.id !== bp.id));
-                        if (blueprintId === bp.id) setBlueprintId('');
-                      }}
-                    >
-                      ×
-                    </span>
-                  )}
-                </button>
+            </select>
+          </Field>
+          <Field label="叙事尺度">
+            <select className="sz-select" value={rating} onChange={(e) => setRating(e.target.value)}>
+              {RATINGS.map((r) => (
+                <option key={r.val || 'def'} value={r.val}>{r.label}</option>
               ))}
-            </div>
-            {activeBp && (
-              <div style={{ fontSize: 12, color: 'var(--dm)', padding: '8px 10px', borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid var(--bd)' }}>
-                <div style={{ color: 'var(--tx)', fontWeight: 600, marginBottom: 4 }}>
-                  {activeBp.icon} {activeBp.name}
-                  <span style={{ fontWeight: 400, color: 'var(--dm)', marginLeft: 8 }}>
-                    参考：{activeBp.references.join(' / ')} · 关联库内名作 {activeBp.linked_works_count || 0} 部
-                  </span>
-                </div>
-                <div style={{ marginBottom: 4 }}>{activeBp.summary}</div>
-                {activeBp.stages && (
-                  <div style={{ color: 'var(--g)' }}>
-                    四阶循环：{activeBp.stages.buildup} → {activeBp.stages.obstacle} → {activeBp.stages.payoff} → {activeBp.stages.upgrade}
-                  </div>
-                )}
-                {(activeBp.source_titles || []).length > 0 && (
-                  <div style={{ marginTop: 4 }}>
-                    🔍 拆书来源（{activeBp.source_titles!.length} 部）：{activeBp.source_titles!.map((t) => `《${t}》`).join(' ')}
-                  </div>
-                )}
-                {activeBp.atoms && (
-                  <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                    {([
-                      ['golden_fingers', '金手指'],
-                      ['opening_hooks', '开局钩子'],
-                      ['shuang', '爽点'],
-                      ['obstacles', '阻力'],
-                      ['chapter_hooks', '章末钩子'],
-                    ] as const).flatMap(([k, label]) =>
-                      (activeBp.atoms?.[k] || []).slice(0, 3).map((v) => (
-                        <span key={`${k}-${v}`} className="pill" title={label}>{label}·{v}</span>
-                      )),
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-            {showNewBp && (
-              <div style={{ marginTop: 8, padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid var(--bd)', display: 'grid', gap: 6 }}>
-                <div className="sz-row" style={{ marginBottom: 0 }}>
-                  <input className="sz-input" placeholder="蓝图名称（如：克苏鲁锦衣卫查案流）" value={newBpName} onChange={(e) => setNewBpName(e.target.value)} />
-                  <input className="sz-input" placeholder="参照作品（逗号分隔，如：诡秘之主,大奉打更人）" value={newBpRefs} onChange={(e) => setNewBpRefs(e.target.value)} />
-                </div>
-                <div className="sz-row" style={{ marginBottom: 0 }}>
-                  <input className="sz-input" placeholder="1. 发育蓄势怎么写（攒资源/查线索/发育）" value={newBpBuildup} onChange={(e) => setNewBpBuildup(e.target.value)} />
-                  <input className="sz-input" placeholder="2. 遇阻承压怎么写（强敌/死限/阴谋）" value={newBpObstacle} onChange={(e) => setNewBpObstacle(e.target.value)} />
-                </div>
-                <div className="sz-row" style={{ marginBottom: 0 }}>
-                  <input className="sz-input" placeholder="3. 破局爽点怎么写（底牌/打脸/爆兵）" value={newBpPayoff} onChange={(e) => setNewBpPayoff(e.target.value)} />
-                  <input className="sz-input" placeholder="4. 收获换图怎么写（升阶/扩张/新地图）" value={newBpUpgrade} onChange={(e) => setNewBpUpgrade(e.target.value)} />
-                </div>
-                <div>
-                  <button
-                    type="button"
-                    className="btn primary"
-                    onClick={async () => {
-                      if (!newBpName.trim()) return;
-                      const created = await createCustomBlueprint({
-                        name: newBpName.trim(),
-                        references: newBpRefs.split(/[,，、\s]+/).filter(Boolean),
-                        buildup: newBpBuildup,
-                        obstacle: newBpObstacle,
-                        payoff: newBpPayoff,
-                        upgrade: newBpUpgrade,
-                      });
-                      const fresh = await fetchBlueprints();
-                      setBlueprints(fresh);
-                      setBlueprintId(created.id);
-                      setShowNewBp(false);
-                      setNewBpName(''); setNewBpRefs(''); setNewBpBuildup(''); setNewBpObstacle(''); setNewBpPayoff(''); setNewBpUpgrade('');
+            </select>
+          </Field>
+          {isTrans && (
+            <Field label="穿越节奏">
+              <select className="sz-select" value={crossingMode} onChange={(e) => setCrossingMode(e.target.value as 'detailed' | 'fast')}>
+                <option value="detailed">🌍 详细穿越（从现实玩起，多回合跨界）</option>
+                <option value="fast">⚡ 直接落地（首回合就在异界）</option>
+              </select>
+            </Field>
+          )}
+          {isTrans && (
+            <Field label="穿越套路">
+              <select className="sz-select" value={isekaiTrope} onChange={(e) => setIsekaiTrope(e.target.value)}>
+                {Object.entries(tropeLabel).map(([val, label]) => (
+                  <option key={val || 'free'} value={val}>{label}</option>
+                ))}
+              </select>
+            </Field>
+          )}
+          <Field label="主角姓名（留空自动生成）">
+            <input className="sz-input" style={{ minWidth: 0 }} placeholder="可选" value={protagName} onChange={(e) => setProtagName(e.target.value)} />
+          </Field>
+        </div>
+        {worldId !== '__custom__' && (
+          <input className="sz-input" style={{ width: '100%' }} placeholder="自由备注（可选：如不要系统面板、从被退婚当天开始、主角是退役机械师…）" value={customBrief} onChange={(e) => setCustomBrief(e.target.value)} />
+        )}
+      </Section>
+
+      {blueprints.length > 0 && (
+        <Section n={3} title="网文蓝图（可选）" hint={activeBp ? `${activeBp.icon} ${activeBp.name}` : `🎲 自动匹配 · 共${blueprints.length}套`}>
+          <div className="sz-row">
+            <input className="sz-input" style={{ maxWidth: 240 }} placeholder="搜书名/套路（如：诡秘、无限、凡人）" value={bpSearch} onChange={(e) => setBpSearch(e.target.value)} />
+            <select className="sz-select" style={{ maxWidth: 200 }} value={bpCat} onChange={(e) => setBpCat(e.target.value)}>
+              <option value="">全部流派（{blueprints.length}）</option>
+              {bpCats.map((c) => (
+                <option key={c} value={c}>{c}（{blueprints.filter((b) => (b.category || '通用经典') === c).length}）</option>
+              ))}
+            </select>
+            <button type="button" className={`btn ${blueprintId === '' ? 'primary' : ''}`} onClick={() => setBlueprintId('')}>🎲 自动匹配</button>
+            <button type="button" className="btn" onClick={() => setShowNewBp((v) => !v)}>{showNewBp ? '收起新建' : '＋ 新建'}</button>
+          </div>
+          <div className="bp-list">
+            {visibleBps.length === 0 && <div className="sz-mini" style={{ padding: 10 }}>没有匹配的蓝图</div>}
+            {visibleBps.map((bp) => (
+              <button
+                key={bp.id}
+                type="button"
+                className={`bp-item ${blueprintId === bp.id ? 'sel' : ''}`}
+                onClick={() => setBlueprintId(bp.id)}
+              >
+                <span className="bp-name">{bp.icon} {bp.name}</span>
+                <span className="bp-refs">{(bp.source_titles?.length ? bp.source_titles : bp.references).slice(0, 4).join(' · ')}</span>
+                {!bp.builtin && (
+                  <span
+                    className="bp-del"
+                    title="删除自定义蓝图"
+                    onClick={async (e) => {
+                      e.stopPropagation();
+                      await deleteCustomBlueprint(bp.id);
+                      setBlueprints((prev) => prev.filter((x) => x.id !== bp.id));
+                      if (blueprintId === bp.id) setBlueprintId('');
                     }}
-                  >
-                    💾 保存到蓝图数据库
-                  </button>
-                </div>
-              </div>
-            )}
+                  >×</span>
+                )}
+              </button>
+            ))}
           </div>
-        );
-      })()}
+          {activeBp && (
+            <div className="bp-detail">
+              <div className="bp-detail-title">{activeBp.icon} {activeBp.name}</div>
+              <div>{activeBp.summary}</div>
+              {activeBp.stages && (
+                <div style={{ color: 'var(--g)', marginTop: 4 }}>
+                  {activeBp.stages.buildup} → {activeBp.stages.obstacle} → {activeBp.stages.payoff} → {activeBp.stages.upgrade}
+                </div>
+              )}
+              {(activeBp.source_titles || []).length > 0 && (
+                <div style={{ marginTop: 4 }}>🔍 拆书来源（{activeBp.source_titles!.length} 部）：{activeBp.source_titles!.map((t) => `《${t}》`).join(' ')}</div>
+              )}
+              {activeBp.atoms && (
+                <div className="pill-row" style={{ marginTop: 6 }}>
+                  {([
+                    ['golden_fingers', '金手指'],
+                    ['opening_hooks', '开局'],
+                    ['shuang', '爽点'],
+                    ['obstacles', '阻力'],
+                    ['chapter_hooks', '章末钩子'],
+                  ] as const).flatMap(([k, label]) =>
+                    (activeBp.atoms?.[k] || []).slice(0, 3).map((v) => (
+                      <span key={`${k}-${v}`} className="pill" title={label}>{label}·{v}</span>
+                    )),
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {showNewBp && (
+            <div className="bp-new">
+              <div className="sz-row" style={{ marginBottom: 0 }}>
+                <input className="sz-input" placeholder="蓝图名称（如：克苏鲁锦衣卫查案流）" value={newBpName} onChange={(e) => setNewBpName(e.target.value)} />
+                <input className="sz-input" placeholder="参照作品（逗号分隔，如：诡秘之主,大奉打更人）" value={newBpRefs} onChange={(e) => setNewBpRefs(e.target.value)} />
+              </div>
+              <div className="sz-row" style={{ marginBottom: 0 }}>
+                <input className="sz-input" placeholder="1. 发育蓄势怎么写" value={newBpBuildup} onChange={(e) => setNewBpBuildup(e.target.value)} />
+                <input className="sz-input" placeholder="2. 遇阻承压怎么写" value={newBpObstacle} onChange={(e) => setNewBpObstacle(e.target.value)} />
+              </div>
+              <div className="sz-row" style={{ marginBottom: 0 }}>
+                <input className="sz-input" placeholder="3. 破局爽点怎么写" value={newBpPayoff} onChange={(e) => setNewBpPayoff(e.target.value)} />
+                <input className="sz-input" placeholder="4. 收获换图怎么写" value={newBpUpgrade} onChange={(e) => setNewBpUpgrade(e.target.value)} />
+              </div>
+              <div>
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={async () => {
+                    if (!newBpName.trim()) return;
+                    const created = await createCustomBlueprint({
+                      name: newBpName.trim(),
+                      references: newBpRefs.split(/[,，、\s]+/).filter(Boolean),
+                      buildup: newBpBuildup,
+                      obstacle: newBpObstacle,
+                      payoff: newBpPayoff,
+                      upgrade: newBpUpgrade,
+                    });
+                    const fresh = await fetchBlueprints();
+                    setBlueprints(fresh);
+                    setBlueprintId(created.id);
+                    setShowNewBp(false);
+                    setNewBpName(''); setNewBpRefs(''); setNewBpBuildup(''); setNewBpObstacle(''); setNewBpPayoff(''); setNewBpUpgrade('');
+                  }}
+                >
+                  💾 保存到蓝图数据库
+                </button>
+              </div>
+            </div>
+          )}
+        </Section>
+      )}
 
-      <details className="hud-box" style={{ marginBottom: 16 }}>
-        <summary style={{ cursor: 'pointer', color: 'var(--g)', fontSize: 13, fontWeight: 600 }}>
-          🎛️ 完整叙事结构与高级自定义（主线/发动机/爽感/冲突/关系/信息/穿越机制 + 688 研究库标签）
+      <details className="sz-section sz-adv">
+        <summary className="sz-section-head"><span className="sz-step">＋</span><span className="sz-section-title">高级自定义</span><span className="sz-section-hint">叙事结构 · 研究库标签 · 属性点 · 规则内核</span>
           {(selectedTags.length > 0 || Object.values(structure).some(Boolean)) && (
             <span style={{ marginLeft: 8, fontWeight: 400 }}>
               已定 {Object.values(structure).filter(Boolean).length} 项结构 · {selectedTags.length} 个标签
@@ -783,23 +760,7 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
         </div>
       </details>
 
-      <div className="sz-row">
-        <button type="button" className="btn primary" style={{ padding: '9px 18px', fontSize: 14 }} disabled={loading} onClick={() => void handleQuickQAStart()}>
-          {loading ? '正在进入开局问答…' : '☁️ 一切从简 · 直接开局问答（初版 1.0 手感）'}
-        </button>
-        <button type="button" className="btn" style={{ padding: '9px 14px', fontSize: 13 }} disabled={loading || !worlds.length} onClick={() => void handleRandomQuickStart()}>
-          🎲 随机快速开局
-        </button>
-        <button type="button" className="btn" style={{ padding: '9px 14px', fontSize: 13 }} disabled={loading} onClick={handleGenerate}>
-          {loading ? '正在抽样开局卡…' : cards.length ? '🎲 重抽 3 张开局卡' : '✨ 生成 3 张开局锚定卡'}
-        </button>
-        <label className="btn" style={{ cursor: 'pointer', padding: '9px 14px', fontSize: 13 }}>
-          📦 导入跑团模组包 (.json)
-          <input type="file" accept=".json" style={{ display: 'none' }} onChange={(e) => void handleImportModuleFile(e)} />
-        </label>
-      </div>
-
-      {error && <div style={{ color: 'var(--danger)', fontSize: 13, marginBottom: 12 }}>{error}</div>}
+      {error && <div className="sz-error">{error}</div>}
 
       {cards.length > 0 && (
         <div className="anchor-grid">
@@ -829,6 +790,22 @@ export const SessionZero: React.FC<Props> = ({ worlds, sessions, narrativeStyle,
           ))}
         </div>
       )}
+
+      <div className="sz-actions">
+        <button type="button" className="btn primary big" disabled={loading} onClick={handleGenerate}>
+          {loading ? '正在抽样开局卡…' : cards.length ? '🎲 重抽 3 张开局卡' : '✨ 生成 3 张开局卡'}
+        </button>
+        <button type="button" className="btn big" disabled={loading} onClick={() => void handleQuickQAStart()}>
+          {loading ? '进入中…' : '☁️ 直接开局问答'}
+        </button>
+        <button type="button" className="btn" disabled={loading || !worlds.length} onClick={() => void handleRandomQuickStart()}>
+          🎲 随机开局
+        </button>
+        <label className="btn" style={{ cursor: 'pointer' }}>
+          📦 导入模组
+          <input type="file" accept=".json" style={{ display: 'none' }} onChange={(e) => void handleImportModuleFile(e)} />
+        </label>
+      </div>
     </div>
   );
 };
