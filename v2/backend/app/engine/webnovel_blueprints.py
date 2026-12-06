@@ -178,11 +178,12 @@ def ensure_blueprints_seeded(force: bool = False) -> int:
             if not isinstance(bp, dict) or not bp.get("id"):
                 continue
             bp_id = str(bp["id"]).strip()
-            # Re-seed when forced, new, or an old row predates the teardown corpus
-            if bp_id in existing and not force and loads(existing[bp_id], {}):
+            corpus = bp.get("corpus") or _derive_corpus(bp.get("match_tags") or [], bp.get("references") or [])
+            corpus_str = dumps(corpus)
+            # Re-seed when forced, new, or corpus data changed (e.g. expanded teardown corpus)
+            if bp_id in existing and not force and existing[bp_id] == corpus_str:
                 continue
             linked = _link_research_works(bp.get("match_tags") or [], bp.get("references") or [], limit=5)
-            corpus = bp.get("corpus") or _derive_corpus(bp.get("match_tags") or [], bp.get("references") or [])
             conn.execute(
                 """
                 INSERT INTO webnovel_blueprints (

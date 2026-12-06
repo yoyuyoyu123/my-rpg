@@ -621,8 +621,9 @@ def test_teardown_corpus_blueprints_and_beats():
     )
 
     tds = load_teardowns()
-    assert len(tds) >= 100
+    assert len(tds) >= 250
     assert any(w["title"] == "凡人修仙传" for w in tds.values())
+    assert any("無職転生" in w["title"] for w in tds.values())
     assert {a["kind"] for a in load_trope_atoms()} >= {"golden_finger", "opening_hook", "shuang", "obstacle"}
 
     ensure_blueprints_seeded(force=True)
@@ -652,4 +653,4 @@ def test_teardown_corpus_blueprints_and_beats():
     detail = client.get("/api/v2/blueprints/c_xianxia_artifact").json()
     assert detail["source_works"] and detail["source_works"][0]["volumes"]
     assert client.get("/api/v2/trope-atoms?kind=shuang").json()
-    assert len(client.get("/api/v2/blueprints").json()) >= 60
+    assert len(client.get("/api/v2/blueprints").json()) >= 75
